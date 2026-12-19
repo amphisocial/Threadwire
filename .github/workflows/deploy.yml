@@ -1,0 +1,93 @@
+# Deploy Threadwire to EC2 on every push/merge to main.
+#
+# GitHub SSHes into the server, keeps a copy of main in a folder in the
+# deploy user's home folder, and runs redeploy-multi.sh from it. That script
+# updates the backend, runs migrations, builds the apps and restarts them
+# with pm2 (see SUBDOMAINS_PM2.md).
+#
+# One-time setup (repo Settings > Secrets and variables > Actions):
+#   Secrets
+#     EC2_HOST      public IP or DNS name of the server
+#     EC2_SSH_KEY   private key whose public half is in the deploy user's
+#                   ~/.ssh/authorized_keys on the server
+#   Variables (optional)
+#     EC2_USER      SSH user, default ec2-user
+#     DEPLOY_DIR    folder in that user's home, default threadwire-deploy
+#
+# The server's security group must allow SSH (port 22) from GitHub's runners.
+# Re-run by hand from the Actions tab: "Deploy to EC2" > Run workflow.
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "What to deploy: all, home, delivery, workforce or requirements"
+        required: true
+        default: all
+        type: choice
+        options: [all, home, delivery, workforce, requirements]
+
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false # never cut a deploy off halfway
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check the deploy secrets are set
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          missing=""
+          [ -n "$EC2_HOST" ] || missing="$missing EC2_HOST"
+          [ -n "$EC2_SSH_KEY" ] || missing="$missing EC2_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets before deploying:$missing"
+            exit 1
+          fi
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'threadwire-deploy' }}
+          DEPLOY_APP: ${{ inputs.app || 'all' }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ vars.EC2_USER || 'ec2-user' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: DEPLOY_DIR,DEPLOY_APP,REPO_URL
+          command_timeout: 30m
+          script: |
+            set -eo pipefail
+            # Non-interactive SSH skips login files; pick up node/npm/pm2 if
+            # they were installed with nvm or into ~/.local.
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then . "$NVM_DIR/nvm.sh"; fi
+            export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+            set -u
+
+            SRC="$HOME/$DEPLOY_DIR"
+            if [ -e "$SRC" ] && [ ! -d "$SRC/.git" ]; then
+              echo "$SRC exists but is not a git checkout; move it or set DEPLOY_DIR to another folder." >&2
+              exit 1
+            fi
+            if [ ! -d "$SRC/.git" ]; then
+              git clone "$REPO_URL" "$SRC"
+            fi
+            cd "$SRC"
+            # Always deploy the latest main, discarding any edits in this folder.
+            git fetch origin main
+            git checkout -q -B main origin/main
+            git reset -q --hard origin/main
+            echo "Deploying $(git log -1 --oneline) ($DEPLOY_APP)"
+            bash ./redeploy-multi.sh "$DEPLOY_APP"
