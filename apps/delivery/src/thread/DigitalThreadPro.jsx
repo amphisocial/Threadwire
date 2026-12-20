@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
   GitBranch, Layers, PackageSearch, ChevronDown, ChevronRight, Boxes,
-  AlertTriangle, CircleDot, Sparkles, ArrowUp, ArrowDown, Zap, ShieldCheck,
+  AlertTriangle, CircleDot, MessageSquareText, ArrowUp, ArrowDown, Zap, ShieldCheck,
 } from "lucide-react";
 
 /* =========================================================================
@@ -46,7 +46,7 @@ const Dot = ({ tone }) => <span style={{ width: 8, height: 8, borderRadius: "50%
 const Eyebrow = ({ children, style }) => <div className="tf-eyebrow" style={{ fontSize: 10.5, marginBottom: 10, ...style }}>{children}</div>;
 const MetaCell = ({ label, children }) => (
   <div>
-    <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--faint)" }}>{label}</div>
+    <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)" }}>{label}</div>
     <div className="tf-mono" style={{ marginTop: 5, fontSize: 12.5, color: "var(--ink)", lineHeight: 1.45 }}>{children}</div>
   </div>
 );
@@ -385,7 +385,7 @@ export function PeggingExplorerPro() {
     <div className="tf-fade">
       {/* search bar */}
       <div className="tf-panel" style={{ padding: 14, marginBottom: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", letterSpacing: ".18em" }}>SCM-05 · MULTI-LEVEL PEGGING</span>
+        <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", letterSpacing: ".04em" }}>SCM-05 · MULTI-LEVEL PEGGING</span>
         <input className="tf-input" style={{ flex: 1, minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && search()} placeholder="Search BOM / part, e.g. MAX14001AAP+" />
         <button className="tf-btn tf-btn-primary" onClick={() => search()} disabled={busy}><PackageSearch size={15} />{busy ? "Searching…" : "Analyze"}</button>
@@ -505,7 +505,7 @@ export function PeggingExplorerPro() {
 
                   {tab === "pegging" && !!detail.triage.length && (
                     <div style={{ marginTop: 16, border: `1px solid ${TONE.yellow.bd}`, background: TONE.yellow.bg, borderRadius: 10, padding: 14 }}>
-                      <div className="tf-mono" style={{ fontSize: 10.5, letterSpacing: ".16em", color: "var(--yellow)", marginBottom: 8 }}>RISK TRIAGE · SOFT PEGS THAT SHOULD BE HARDENED</div>
+                      <div className="tf-mono" style={{ fontSize: 10.5, letterSpacing: ".04em", color: "var(--yellow)", marginBottom: 8 }}>RISK TRIAGE · SOFT PEGS THAT SHOULD BE HARDENED</div>
                       {detail.triage.map((t, i) => (
                         <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0" }}>
                           <span className="tf-mono" style={{ fontSize: 12, color: "var(--ink)" }}>{t.pair}</span>
@@ -542,7 +542,7 @@ export function PeggingExplorerPro() {
             </div>
 
             <div className="tf-panel" style={{ padding: "11px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <Sparkles size={14} color="var(--amber)" />
+              <MessageSquareText size={14} color="var(--amber)" />
               <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Ask the page assistant (bottom-right):</span>
               {["What slips if this part is delayed 4 weeks?", "Which soft pegs should be hardened?", "Where is the LTB stock pegged?"].map((s) => <Chip key={s}>{s}</Chip>)}
             </div>
@@ -622,7 +622,7 @@ export function EcoImpactAnalyzerPro() {
   return (
     <div className="tf-fade">
       <div className="tf-panel" style={{ padding: 14, marginBottom: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", letterSpacing: ".18em" }}>ENG-06 · ECO IMPACT</span>
+        <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", letterSpacing: ".04em" }}>ENG-06 · ECO IMPACT</span>
         <input className="tf-input" style={{ flex: 1, minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && search()} placeholder="Search ECO, e.g. ECO-2026-0418" />
         <button className="tf-btn tf-btn-primary" onClick={() => search()} disabled={busy}><PackageSearch size={15} />{busy ? "Searching…" : "Analyze"}</button>
@@ -651,7 +651,7 @@ export function EcoImpactAnalyzerPro() {
             {eco.counts.map(([v, l]) => (
               <div key={l}>
                 <div className="tf-mono" style={{ fontSize: 20, fontWeight: 800, color: "var(--ink)" }}>{v}</div>
-                <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--faint)", marginTop: 3 }}>{l}</div>
+                <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)", marginTop: 3 }}>{l}</div>
               </div>
             ))}
           </div>
@@ -697,14 +697,14 @@ export function EcoImpactAnalyzerPro() {
               <span className="tf-mono" style={{ marginLeft: "auto", fontSize: 10, color: "var(--faint)" }}>{eco.exposure.scorer}</span>
             </div>
             <div style={{ display: "flex", gap: 26, margin: "14px 0 6px", flexWrap: "wrap", alignItems: "baseline" }}>
-              <div><div className="tf-mono" style={{ fontSize: 24, fontWeight: 800, color: "var(--red)" }}>{money(eco.exposure.total)}</div><div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".1em", color: "var(--faint)", textTransform: "uppercase", marginTop: 3 }}>Total exposure</div></div>
+              <div><div className="tf-mono" style={{ fontSize: 24, fontWeight: 800, color: "var(--red)" }}>{money(eco.exposure.total)}</div><div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", color: "var(--faint)", textTransform: "uppercase", marginTop: 3 }}>Total exposure</div></div>
               {[["full", eco.exposure.full, "Full orphan", "red"], ["partial", eco.exposure.partial, "Partial orphan", "amber"], ["none", eco.exposure.none, "Not orphaned", "green"]].map(([k, v, l, t]) => (
-                <div key={k}><div className="tf-mono" style={{ fontSize: 20, fontWeight: 800, color: (TONE[t]).fg }}>{v}</div><div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".1em", color: "var(--faint)", textTransform: "uppercase", marginTop: 3 }}>{l}</div></div>
+                <div key={k}><div className="tf-mono" style={{ fontSize: 20, fontWeight: 800, color: (TONE[t]).fg }}>{v}</div><div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", color: "var(--faint)", textTransform: "uppercase", marginTop: 3 }}>{l}</div></div>
               ))}
             </div>
             <div className="tf-scroll" style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
-                <thead><tr>{["Part", "On hand", "Open PO", "Exposure", "Mitigation"].map((h) => <th key={h} className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--faint)", textAlign: h === "Part" ? "left" : "right", padding: "8px 6px", borderBottom: "1px solid var(--line)" }}>{h}</th>)}</tr></thead>
+                <thead><tr>{["Part", "On hand", "Open PO", "Exposure", "Mitigation"].map((h) => <th key={h} className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)", textAlign: h === "Part" ? "left" : "right", padding: "8px 6px", borderBottom: "1px solid var(--line)" }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {eco.exposure.rows.map((r, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid var(--line)" }}>
@@ -771,7 +771,7 @@ export function EcoImpactAnalyzerPro() {
           </div>
 
           <div className="tf-panel" style={{ padding: "11px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <Sparkles size={14} color="var(--amber)" />
+            <MessageSquareText size={14} color="var(--amber)" />
             <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Ask the page assistant (bottom-right):</span>
             {["What does this ECO do to the RFP-4 milestone?", "Show $ exposure if approved as-is", "Which IMS tasks slip > 5 days?"].map((s) => <Chip key={s}>{s}</Chip>)}
           </div>

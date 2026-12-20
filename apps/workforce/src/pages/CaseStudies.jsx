@@ -18,30 +18,28 @@ const BRAND = "Threadwire";
 
 const Styles = () => (
   <style>{`
-    @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     .cs {
       --bg:#F4F6FA; --bg2:#EEF2F7; --panel:#FFFFFF; --panel2:#F5F8FC;
       --line:#DCE3EC; --line2:#C6D2E0;
       --ink:#15222D; --muted:#47606F; --faint:#8093A0;
-      --amber:#2A46C4; --amber-d:#1B2E8C;
-      --thread:#3E6FE0; --thread-d:#1B2E8C;
+      --amber:#0B7A6E; --amber-d:#075E55; --navy:#13233A;
+      --thread:#2F6690; --thread-d:#075E55;
       --red:#f26249;
-      --disp:'Bricolage Grotesque',sans-serif; --body:'Inter',sans-serif; --mono:'IBM Plex Mono',monospace;
+      --disp:'Inter',system-ui,sans-serif; --body:'Inter',sans-serif; --mono:'Inter',system-ui,sans-serif;
       color:var(--ink); font-family:var(--body); letter-spacing:.1px;
       background:
-        radial-gradient(900px 500px at 85% -10%, rgba(255,154,77,.08), transparent 60%),
-        radial-gradient(800px 600px at 0% 110%, rgba(77,216,202,.07), transparent 55%),
         var(--bg);
       min-height:100vh;
     }
     .cs *{box-sizing:border-box}
     .cs-disp{font-family:var(--disp);letter-spacing:-.02em;line-height:1.05;color:var(--ink)}
     .cs-mono{font-family:var(--mono)}
-    .cs-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--amber)}
+    .cs-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
     .cs-btn{font-family:var(--mono);font-size:13px;font-weight:600;border-radius:10px;padding:9px 14px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);cursor:pointer;transition:.16s;display:inline-flex;align-items:center;gap:8px}
     .cs-btn:hover{border-color:var(--amber);transform:translateY(-1px)}
     .cs-btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-    .cs-btn-primary{background:linear-gradient(180deg,var(--amber),var(--amber-d));border-color:transparent;color:#ffffff;font-weight:700}
+    .cs-btn-primary{background:var(--navy);border-color:transparent;color:#ffffff;font-weight:700}
     .cs-btn-primary:hover{filter:brightness(1.08)}
     .cs-btn-danger:hover{border-color:var(--red);color:var(--red)}
     .cs-input{font-family:var(--mono);font-size:13px;background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:10px;padding:10px 13px;color:var(--ink);width:100%;outline:none}
@@ -52,7 +50,7 @@ const Styles = () => (
     .cs-node:hover{background:var(--panel);border-color:var(--line)}
     .cs-node.sel{background:var(--panel);border-color:var(--line2)}
     .cs-node::before{content:"";position:absolute;left:9px;top:20px;width:9px;height:9px;border-radius:50%;background:var(--bg2);border:2px solid var(--thread-d);transition:.15s}
-    .cs-node.sel::before,.cs-node:hover::before{background:var(--thread);border-color:var(--thread);box-shadow:0 0 10px rgba(77,216,202,.5)}
+    .cs-node.sel::before,.cs-node:hover::before{background:var(--thread);border-color:var(--thread)}
     .cs-thread{position:absolute;left:12.5px;top:0;bottom:0;width:0;border-left:1.5px dashed rgba(77,216,202,.35)}
     .cs-scroll::-webkit-scrollbar{width:8px}
     .cs-scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
@@ -142,12 +140,12 @@ export default function CaseStudies({ user }) {
       <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(10,14,21,.75)", backdropFilter: "blur(10px)", borderBottom: "1px solid var(--line)" }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "13px 22px", display: "flex", alignItems: "center", gap: 12 }}>
           <a href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-            <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,var(--amber),var(--thread))", display: "grid", placeItems: "center" }}>
-              <Workflow size={17} color="#F4F6FA" strokeWidth={2.4} />
+            <div style={{ width: 30, height: 30, borderRadius: 9, background: "var(--navy)", display: "grid", placeItems: "center" }}>
+              <Workflow size={17} color="#fff" strokeWidth={2.4} />
             </div>
             <div>
               <span className="cs-disp" style={{ fontWeight: 800, fontSize: 19 }}>{BRAND}</span>
-              <span className="cs-mono" style={{ fontSize: 9, color: "var(--amber)", display: "block", letterSpacing: ".12em", textTransform: "uppercase", lineHeight: 1, marginTop: 1 }}>Delivery Control</span>
+              <span className="cs-mono" style={{ fontSize: 9, color: "var(--amber)", display: "block", letterSpacing: ".04em", textTransform: "uppercase", lineHeight: 1, marginTop: 1 }}>Delivery Control</span>
             </div>
           </a>
           <span className="cs-mono" style={{ fontSize: 12, color: "var(--faint)", marginLeft: 4 }}>/ Case studies</span>
@@ -193,7 +191,7 @@ export default function CaseStudies({ user }) {
               )}
               {byYear.map((grp) => (
                 <div key={grp.year} style={{ marginBottom: 6 }}>
-                  <div className="cs-mono" style={{ fontSize: 11, letterSpacing: ".2em", color: "var(--faint)", padding: "10px 0 6px 30px" }}>{grp.year}</div>
+                  <div className="cs-mono" style={{ fontSize: 11, letterSpacing: ".04em", color: "var(--faint)", padding: "10px 0 6px 30px" }}>{grp.year}</div>
                   <div style={{ position: "relative" }}>
                     <div className="cs-thread" aria-hidden="true" />
                     {grp.items.map((it) => (
@@ -223,7 +221,7 @@ export default function CaseStudies({ user }) {
             {!selected ? (
               <EmptyReader hasItems={!!items.length} isAdmin={data.isAdmin} onUpload={() => setUploadOpen(true)} />
             ) : (
-              <div style={{ background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line)", borderRadius: 18, overflow: "hidden" }}>
+              <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 18, overflow: "hidden" }}>
                 {/* reader header */}
                 <div style={{ padding: "22px 24px", borderBottom: "1px solid var(--line)" }}>
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -336,7 +334,7 @@ function Modal({ title, onClose, children }) {
 
 const Field = ({ label, children }) => (
   <label style={{ display: "block", marginBottom: 14 }}>
-    <div className="cs-mono" style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 6 }}>{label}</div>
+    <div className="cs-mono" style={{ fontSize: 11, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 6 }}>{label}</div>
     {children}
   </label>
 );

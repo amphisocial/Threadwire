@@ -4,14 +4,14 @@ import { getLots, traceLot, aiTraceLot, searchDocuments, docDownloadUrl } from "
 const C = {
   bg: "#F4F6FA", panel: "#F5F8FC", panel2: "#EEF2F7", bg2: "#FFFFFF",
   line: "#DCE3EC", line2: "#C6D2E0", ink: "#15222D", muted: "#47606F", faint: "#5d6f86",
-  amber: "#2A46C4", thread: "#3E6FE0", green: "#43c277", red: "#f0563a", blue: "#5aa9ff",
+  amber: "#0B7A6E", thread: "#2F6690", green: "#43c277", red: "#f0563a", blue: "#5aa9ff",
 };
-const mono = "'IBM Plex Mono',monospace";
+const mono = "'Inter',system-ui,sans-serif";
 const btn = { fontFamily: mono, fontSize: 12.5, fontWeight: 600, borderRadius: 9, padding: "9px 13px", cursor: "pointer", border: `1px solid ${C.line2}`, background: C.panel2, color: C.ink };
-const btnP = { ...btn, background: `linear-gradient(180deg,${C.amber},#1B2E8C)`, border: "none", color: "#ffffff" };
+const btnP = { ...btn, background: `#13233A`, border: "none", color: "#ffffff" };
 const tone = { pass: C.green, released: C.green, closed: C.green, fail: C.red, hold: C.red, quarantine: C.red, open: C.amber, conditional: C.amber };
 const Tag = ({ children, t }) => <span style={{ fontFamily: mono, fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 6, color: tone[String(children).toLowerCase()] || C.muted, background: (tone[String(children).toLowerCase()] || C.muted) + "22" }}>{children}</span>;
-const Eyebrow = ({ children }) => <div style={{ fontFamily: mono, fontSize: 10.5, letterSpacing: ".2em", textTransform: "uppercase", color: C.amber, margin: "18px 0 8px" }}>{children}</div>;
+const Eyebrow = ({ children }) => <div style={{ fontFamily: mono, fontSize: 10.5, letterSpacing: ".04em", textTransform: "uppercase", color: C.amber, margin: "18px 0 8px" }}>{children}</div>;
 
 function Section({ title, count, children }) {
   return (
@@ -73,10 +73,10 @@ export default function Compliance({ user, onClose, embedded }) {
   const filtered = (lots || []).filter((l) => !q || (l.lot_number + " " + l.part_number + " " + l.company_ref).toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div style={{ minHeight: embedded ? "auto" : "100vh", background: embedded ? "transparent" : C.bg, color: C.ink, fontFamily: "'IBM Plex Sans',sans-serif", padding: embedded ? "24px 22px 60px" : "28px 32px", maxWidth: embedded ? 1180 : "none", margin: embedded ? "0 auto" : 0 }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');`}</style>
+    <div style={{ minHeight: embedded ? "auto" : "100vh", background: embedded ? "transparent" : C.bg, color: C.ink, fontFamily: "'Inter',sans-serif", padding: embedded ? "24px 22px 60px" : "28px 32px", maxWidth: embedded ? 1180 : "none", margin: embedded ? "0 auto" : 0 }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-        <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800, fontSize: 26 }}>Compliance & Traceability</span>
+        <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontWeight: 800, fontSize: 26 }}>Compliance & Traceability</span>
         {!embedded && <button onClick={onClose} style={{ ...btn, marginLeft: "auto" }}>← Back to app</button>}
       </div>
       <div style={{ color: C.muted, fontSize: 13, marginBottom: 20 }}>{user.org?.legal_name} · lot genealogy, DHR trace maps, and supplier certifications</div>
@@ -130,7 +130,7 @@ export default function Compliance({ user, onClose, embedded }) {
           ) : trace ? (
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-                <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800, fontSize: 22 }}>Lot {trace.lot.lot_number}</span>
+                <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontWeight: 800, fontSize: 22 }}>Lot {trace.lot.lot_number}</span>
                 {trace.lot.status && <Tag>{trace.lot.status}</Tag>}
                 <button style={{ ...btnP, marginLeft: "auto" }} onClick={compile} disabled={narrating}>{narrating ? "Compiling…" : "Compile audit narrative"}</button>
                 <button style={btn} onClick={exportMap}>Export .md</button>
@@ -141,8 +141,8 @@ export default function Compliance({ user, onClose, embedded }) {
               </div>
 
               {narrative && (
-                <div style={{ background: "linear-gradient(180deg,#141d2b,#FFFFFF)", border: `1px solid ${C.thread}44`, borderRadius: 12, padding: 16, margin: "8px 0 4px", whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.55 }}>
-                  <div style={{ fontFamily: mono, fontSize: 10, color: C.thread, marginBottom: 6, letterSpacing: ".15em" }}>AI AUDIT NARRATIVE</div>
+                <div style={{ background: "#FFFFFF", border: `1px solid ${C.thread}44`, borderRadius: 12, padding: 16, margin: "8px 0 4px", whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.55 }}>
+                  <div style={{ fontFamily: mono, fontSize: 10, color: C.thread, marginBottom: 6, letterSpacing: ".04em" }}>AI AUDIT NARRATIVE</div>
                   {narrative}
                 </div>
               )}

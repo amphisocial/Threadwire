@@ -3,10 +3,9 @@ import { login, register, verifyMfa, searchCompanies } from "../lib/api.js";
 
 const wrap = {
   minHeight: "100vh", display: "grid", placeItems: "center",
-  fontFamily: "'IBM Plex Sans',system-ui,sans-serif", color: "#15222D",
+  fontFamily: "'Inter',system-ui,sans-serif", color: "#15222D",
   background:
-    "radial-gradient(900px 500px at 85% -10%, rgba(255,138,61,.10), transparent 60%)," +
-    "radial-gradient(800px 600px at 0% 110%, rgba(42,70,196,.06), transparent 55%), #F4F6FA",
+    "#F4F6FA",
   padding: 20,
 };
 const card = {
@@ -14,14 +13,14 @@ const card = {
   border: "1px solid #DCE3EC", borderRadius: 16, padding: 28,
 };
 const input = {
-  fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, background: "#FFFFFF",
+  fontFamily: "'Inter',system-ui,sans-serif", fontSize: 13, background: "#FFFFFF",
   border: "1px solid #DCE3EC", borderRadius: 10, padding: "11px 13px", color: "#15222D",
   width: "100%", outline: "none", marginBottom: 10, boxSizing: "border-box",
 };
 const btn = {
-  fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, fontWeight: 600, width: "100%",
+  fontFamily: "'Inter',system-ui,sans-serif", fontSize: 13, fontWeight: 600, width: "100%",
   border: "none", borderRadius: 10, padding: "12px", cursor: "pointer",
-  background: "linear-gradient(180deg,#2A46C4,#1B2E8C)", color: "#ffffff",
+  background: "#13233A", color: "#ffffff",
 };
 const muted = { color: "#47606F" };
 
@@ -97,15 +96,15 @@ function CompanyCombobox({ name, onChange }) {
               }}>
               {row.type === "add" ? (
                 <>
-                  <span style={{ color: "#2A46C4", fontWeight: 700 }}>＋</span>
+                  <span style={{ color: "#0B7A6E", fontWeight: 700 }}>＋</span>
                   <span>Add “<span style={{ color: "#15222D" }}>{name.trim()}</span>” as a new company</span>
                 </>
               ) : (
                 <>
                   <span style={{ flex: 1 }}>{row.name}</span>
                   {row.registered
-                    ? <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10.5, color: "#43c277" }}>✓ on ThreadWire</span>
-                    : <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, ...muted }}>{row.state}</span>}
+                    ? <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 10.5, color: "#43c277" }}>✓ on ThreadWire</span>
+                    : <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 11, ...muted }}>{row.state}</span>}
                 </>
               )}
             </div>
@@ -159,11 +158,11 @@ export default function Login({ onAuthed, onCancel }) {
 
   const Brand = (
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-      <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,#2A46C4,#3E6FE0)" }} />
-      <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800, fontSize: 20 }}>ThreadWire</span>
+      <div style={{ width: 30, height: 30, borderRadius: 9, background: "#13233A" }} />
+      <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontWeight: 800, fontSize: 20 }}>ThreadWire</span>
     </div>
   );
-  const fonts = <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');`}</style>;
+  const fonts = <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>;
 
   // -------------------------------- MFA step -------------------------------
   if (step === "mfa") {
@@ -174,11 +173,11 @@ export default function Login({ onAuthed, onCancel }) {
           {regInfo && (
             <div style={{ fontSize: 12.5, ...muted, marginBottom: 12, padding: "8px 11px", background: "#FFFFFF", border: "1px solid #DCE3EC", borderRadius: 9 }}>
               {regInfo.joined
-                ? <>Joining <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#3E6FE0" }}>member</b>. Your admin manages connectors.</>
-                : <>Workspace <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> created — you're the <b style={{ color: "#2A46C4" }}>admin</b>.</>}
+                ? <>Joining <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#2F6690" }}>member</b>. Your admin manages connectors.</>
+                : <>Workspace <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> created — you're the <b style={{ color: "#0B7A6E" }}>admin</b>.</>}
             </div>
           )}
-          <h1 style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontSize: 23, fontWeight: 800, margin: "0 0 4px" }}>
+          <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 23, fontWeight: 800, margin: "0 0 4px" }}>
             {mfaSetup ? "Set up two-factor auth" : "Two-factor verification"}
           </h1>
           <p style={{ ...muted, fontSize: 13.5, margin: "0 0 18px", lineHeight: 1.5 }}>
@@ -193,7 +192,7 @@ export default function Login({ onAuthed, onCancel }) {
                    dangerouslySetInnerHTML={{ __html: mfaSetup.qr_svg }} />
               <div>
                 <div style={{ fontSize: 11, ...muted, marginBottom: 4 }}>Can't scan? Enter this key:</div>
-                <code style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11.5, color: "#3E6FE0", wordBreak: "break-all" }}>{mfaSetup.secret}</code>
+                <code style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 11.5, color: "#2F6690", wordBreak: "break-all" }}>{mfaSetup.secret}</code>
               </div>
             </div>
           )}
@@ -220,7 +219,7 @@ export default function Login({ onAuthed, onCancel }) {
     <div style={wrap}>{fonts}
       <div style={card}>
         {Brand}
-        <h1 style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontSize: 24, fontWeight: 800, margin: "0 0 4px" }}>
+        <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 24, fontWeight: 800, margin: "0 0 4px" }}>
           {mode === "login" ? "Sign in" : "Create your workspace"}
         </h1>
         <p style={{ ...muted, fontSize: 13.5, margin: "0 0 20px" }}>
@@ -257,7 +256,7 @@ export default function Login({ onAuthed, onCancel }) {
 
         <div style={{ textAlign: "center", marginTop: 16, fontSize: 13, ...muted }}>
           {mode === "login" ? "New here? " : "Already have an account? "}
-          <span style={{ color: "#2A46C4", cursor: "pointer" }}
+          <span style={{ color: "#0B7A6E", cursor: "pointer" }}
                 onClick={() => { setErr(""); setMode(mode === "login" ? "register" : "login"); }}>
             {mode === "login" ? "Register your company" : "Sign in"}
           </span>

@@ -6,7 +6,7 @@ import { TransformControls } from "three/addons/controls/TransformControls.js";
 import {
   Activity, Bot, Boxes, Check, ChevronRight, Database, GitBranch,
   Layers3, Link2, Loader2, Network, Plus, RefreshCw, Search, Send,
-  Hand, Maximize2, ShieldCheck, Sparkles, Trash2, X, ZoomIn, ZoomOut,
+  Hand, Maximize2, ShieldCheck, MessageSquareText, Trash2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 
 const api = async (url, options = {}) => {
@@ -26,13 +26,13 @@ const card = {
 };
 const input = {
   width: "100%", border: "1px solid #C6D2E0", borderRadius: 9, padding: "9px 11px",
-  background: "#fff", color: "#15222D", font: "13px 'IBM Plex Mono',monospace", outline: "none",
+  background: "#fff", color: "#15222D", font: "13px 'Inter',system-ui,sans-serif", outline: "none",
 };
 const button = (primary = false) => ({
   border: primary ? "none" : "1px solid #C6D2E0", borderRadius: 9, padding: "9px 12px",
-  background: primary ? "linear-gradient(180deg,#2A46C4,#1B2E8C)" : "#fff",
+  background: primary ? "#13233A" : "#fff",
   color: primary ? "#fff" : "#29404E", cursor: "pointer", display: "inline-flex",
-  alignItems: "center", justifyContent: "center", gap: 7, font: "600 12px 'IBM Plex Mono',monospace",
+  alignItems: "center", justifyContent: "center", gap: 7, font: "600 12px 'Inter',system-ui,sans-serif",
 });
 
 function labelTexture(title, subtitle, color) {
@@ -41,7 +41,7 @@ function labelTexture(title, subtitle, color) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "rgba(255,255,255,.97)";
-  ctx.strokeStyle = color || "#2A46C4";
+  ctx.strokeStyle = color || "#0B7A6E";
   ctx.lineWidth = 8;
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") ctx.roundRect(8, 8, 624, 204, 26);
@@ -173,7 +173,7 @@ function OntologyCanvas({ entities, relationships, selectedKey, onSelect, onMove
       group.position.set(Number(p.x) || 0, Math.max(0.8, Number(p.y) || 1), Number(p.z) || 0);
       group.userData = { kind: "ontology-node", entityKey: entity.entityKey };
       const geom = new THREE.BoxGeometry(3.2, 1.25, 1.85);
-      const mat = new THREE.MeshStandardMaterial({ color: entity.color || "#2A46C4", roughness: 0.42, metalness: 0.08 });
+      const mat = new THREE.MeshStandardMaterial({ color: entity.color || "#0B7A6E", roughness: 0.42, metalness: 0.08 });
       group.userData.nodeMaterial = mat;
       const mesh = new THREE.Mesh(geom, mat); mesh.castShadow = true; mesh.receiveShadow = true;
       mesh.userData = { kind: "ontology-node", entityKey: entity.entityKey };
@@ -339,7 +339,7 @@ function OntologyCanvas({ entities, relationships, selectedKey, onSelect, onMove
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginBottom: 8 }}>
-        <span style={{ font: "600 10px 'IBM Plex Mono',monospace", letterSpacing: ".08em", color: "#687F8E", marginRight: 2 }}>3D VIEW</span>
+        <span style={{ font: "600 10px 'Inter',system-ui,sans-serif", letterSpacing: ".04em", color: "#687F8E", marginRight: 2 }}>3D VIEW</span>
         <button type="button" onClick={() => setNavMode((m) => m === "pan" ? "orbit" : "pan")} aria-pressed={navMode === "pan"} style={{ ...button(navMode === "pan"), padding: "7px 9px" }}><Hand size={14} />Pan</button>
         <button type="button" onClick={() => viewApiRef.current?.zoomIn?.()} style={{ ...button(), padding: "7px 9px" }}><ZoomIn size={14} />Zoom in</button>
         <button type="button" onClick={() => viewApiRef.current?.zoomOut?.()} style={{ ...button(), padding: "7px 9px" }}><ZoomOut size={14} />Zoom out</button>
@@ -354,7 +354,7 @@ function OntologyCanvas({ entities, relationships, selectedKey, onSelect, onMove
 function PropertyTable({ entity }) {
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ font: "600 11px 'IBM Plex Mono',monospace", letterSpacing: ".12em", color: "#687F8E", marginBottom: 7 }}>PROPERTIES & LINEAGE</div>
+      <div style={{ font: "600 11px 'Inter',system-ui,sans-serif", letterSpacing: ".04em", color: "#687F8E", marginBottom: 7 }}>PROPERTIES & LINEAGE</div>
       <div style={{ border: "1px solid #DCE3EC", borderRadius: 10, overflow: "hidden" }}>
         {(entity?.properties || []).map((p) => (
           <div key={p.propertyKey} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, padding: "8px 10px", borderBottom: "1px solid #EEF2F7", fontSize: 12 }}>
@@ -373,15 +373,15 @@ function ImpactView({ impact, onPick }) {
   const neighbors = impact.nodes.filter((n) => n.id !== impact.root);
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ ...card, padding: 18, borderColor: "#2A46C4" }}>
-        <div style={{ font: "700 17px 'Bricolage Grotesque',sans-serif" }}>{root?.label}</div>
+      <div style={{ ...card, padding: 18, borderColor: "#0B7A6E" }}>
+        <div style={{ font: "700 17px 'Inter',system-ui,sans-serif" }}>{root?.label}</div>
         <div style={{ color: "#687F8E", font: "11px monospace" }}>{root?.entityKey} · root object</div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10 }}>
         {neighbors.map((n) => {
           const links = impact.edges.filter((e) => e.from === n.id || e.to === n.id).map((e) => e.label).join(", ");
           return <button key={n.id} onClick={() => onPick?.(n)} style={{ ...card, padding: 14, textAlign: "left", cursor: "pointer", color: "#15222D" }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Network size={15} color="#2A46C4" /><b>{n.label}</b></div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Network size={15} color="#0B7A6E" /><b>{n.label}</b></div>
             <div style={{ color: "#687F8E", font: "10px monospace", marginTop: 5 }}>{n.entityKey} · {links}</div>
           </button>;
         })}
@@ -516,10 +516,10 @@ function ObjectExplorerModal({
         }}>
           <div style={{
             width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center",
-            color: "#fff", background: entity.color || "#2A46C4",
+            color: "#fff", background: entity.color || "#0B7A6E",
           }}><Database size={19} /></div>
           <div>
-            <div id="ontology-object-explorer-title" style={{ font: "800 20px 'Bricolage Grotesque',sans-serif" }}>
+            <div id="ontology-object-explorer-title" style={{ font: "800 20px 'Inter',system-ui,sans-serif" }}>
               {entity.label} Object Explorer
             </div>
             <div style={{ color: "#687F8E", font: "10px monospace" }}>
@@ -565,12 +565,12 @@ function ObjectExplorerModal({
                 return (
                   <button key={object.objectKey} type="button" onClick={() => onSelect(object)}
                     style={{
-                      border: selected ? `1px solid ${entity.color || "#2A46C4"}` : "1px solid transparent",
-                      background: selected ? "#EEF2FF" : "#fff", borderRadius: 10,
+                      border: selected ? `1px solid ${entity.color || "#0B7A6E"}` : "1px solid transparent",
+                      background: selected ? "#E7F2F0" : "#fff", borderRadius: 10,
                       padding: "10px 11px", textAlign: "left", cursor: "pointer", color: "#15222D",
                     }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: 99, background: entity.color || "#2A46C4" }} />
+                      <span style={{ width: 8, height: 8, borderRadius: 99, background: entity.color || "#0B7A6E" }} />
                       <b style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{object.objectKey}</b>
                       <span style={{ marginLeft: "auto", color: "#8093A0", font: "9px monospace" }}>{index + 1}</span>
                     </div>
@@ -599,7 +599,7 @@ function ObjectExplorerModal({
                   <div style={{ minWidth: 0 }}>
                     <div style={{ color: "#687F8E", font: "10px monospace" }}>{entity.label} / object</div>
                     <div style={{
-                      font: "800 19px 'Bricolage Grotesque',sans-serif",
+                      font: "800 19px 'Inter',system-ui,sans-serif",
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     }}>{activeObject.objectKey}</div>
                   </div>
@@ -644,7 +644,7 @@ function ObjectExplorerModal({
                         ["Source", entity.sourceSystem],
                         ["Tenant isolation", "org_id enforced"],
                       ].map(([label, value]) => <div key={label} style={{ padding: 11, borderRadius: 10, background: "#F5F8FC", border: "1px solid #E3E9F0" }}>
-                        <div style={{ color: "#687F8E", font: "9px monospace", textTransform: "uppercase", letterSpacing: ".08em" }}>{label}</div>
+                        <div style={{ color: "#687F8E", font: "9px monospace", textTransform: "uppercase", letterSpacing: ".04em" }}>{label}</div>
                         <div style={{ marginTop: 4, fontWeight: 700, fontSize: 12, overflowWrap: "anywhere" }}>{value}</div>
                       </div>)}
                     </div>
@@ -657,12 +657,12 @@ function ObjectExplorerModal({
                         }}>
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                             <b style={{ fontSize: 12 }}>{property.label}</b>
-                            {property.isKey && <span style={{ marginLeft: "auto", padding: "2px 6px", borderRadius: 999, background: "#EEF2FF", color: "#2A46C4", font: "9px monospace" }}>KEY</span>}
+                            {property.isKey && <span style={{ marginLeft: "auto", padding: "2px 6px", borderRadius: 999, background: "#E7F2F0", color: "#0B7A6E", font: "9px monospace" }}>KEY</span>}
                           </div>
                           <div style={{
                             marginTop: 7, color: value === null || value === undefined || value === "" ? "#91A0AA" : "#15222D",
                             whiteSpace: typeof value === "object" ? "pre-wrap" : "normal",
-                            font: "12px 'IBM Plex Mono',monospace", overflowWrap: "anywhere",
+                            font: "12px 'Inter',system-ui,sans-serif", overflowWrap: "anywhere",
                           }}>{displayObjectValue(value)}</div>
                           <div style={{ marginTop: 8, color: "#8093A0", font: "9px monospace" }}>
                             {property.dataType || "text"} · {property.sourceSystem || entity.sourceSystem}:{property.sourceColumn || property.propertyKey}
@@ -751,7 +751,7 @@ export default function OntologyStudio({ user, onBack }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showCreate, setShowCreate] = useState(false);
-  const [newEntity, setNewEntity] = useState({ entity_key: "", label: "", description: "", color: "#2A46C4", position: { x: 0, y: 1, z: 0 } });
+  const [newEntity, setNewEntity] = useState({ entity_key: "", label: "", description: "", color: "#0B7A6E", position: { x: 0, y: 1, z: 0 } });
   const [creatingEntity, setCreatingEntity] = useState(false);
   const [newRel, setNewRel] = useState({
     relationship_key: "", label: "", from_entity_key: "", to_entity_key: "",
@@ -853,7 +853,7 @@ export default function OntologyStudio({ user, onBack }) {
   }, [model, selectedEntity]);
 
   const openCreateEntity = () => {
-    setNewEntity({ entity_key: "", label: "", description: "", color: "#2A46C4", position: suggestEntityPosition() });
+    setNewEntity({ entity_key: "", label: "", description: "", color: "#0B7A6E", position: suggestEntityPosition() });
     setShowCreate(true);
   };
 
@@ -880,7 +880,7 @@ export default function OntologyStudio({ user, onBack }) {
     try {
       await api("/api/workforce/ontology/entities", { method: "POST", body: JSON.stringify({ ...newEntity, position }) });
       setShowCreate(false);
-      setNewEntity({ entity_key: "", label: "", description: "", color: "#2A46C4", position: { x: 0, y: 1, z: 0 } });
+      setNewEntity({ entity_key: "", label: "", description: "", color: "#0B7A6E", position: { x: 0, y: 1, z: 0 } });
       await loadModel();
       setSelectedKey(createdKey);
       setNewRel((current) => ({
@@ -1009,8 +1009,8 @@ export default function OntologyStudio({ user, onBack }) {
       <header style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(255,255,255,.96)", backdropFilter: "blur(12px)", borderBottom: "1px solid #DCE3EC" }}>
         <div style={{ maxWidth: 1500, margin: "0 auto", padding: "12px 20px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button onClick={onBack} style={button()}><ChevronRight size={15} style={{ transform: "rotate(180deg)" }} /> Operations</button>
-          <div style={{ width: 34, height: 34, borderRadius: 9, display: "grid", placeItems: "center", color: "#fff", background: "linear-gradient(180deg,#2A46C4,#1B2E8C)" }}><Boxes size={19} /></div>
-          <div><div style={{ font: "800 19px 'Bricolage Grotesque',sans-serif" }}>Ontology Studio</div><div style={{ color: "#687F8E", font: "10px monospace" }}>{model?.tenant?.legalName} · organization-scoped semantic layer</div></div>
+          <div style={{ width: 34, height: 34, borderRadius: 9, display: "grid", placeItems: "center", color: "#fff", background: "#13233A" }}><Boxes size={19} /></div>
+          <div><div style={{ font: "800 19px 'Inter',system-ui,sans-serif" }}>Ontology Studio</div><div style={{ color: "#687F8E", font: "10px monospace" }}>{model?.tenant?.legalName} · organization-scoped semantic layer</div></div>
           <nav style={{ marginLeft: "auto", display: "flex", gap: 5, flexWrap: "wrap" }}>
             {tabs.map(([key, label, Icon]) => <button key={key} onClick={() => setMode(key)} style={{ ...button(mode === key), padding: "8px 10px" }}><Icon size={14} />{label}</button>)}
           </nav>
@@ -1026,13 +1026,13 @@ export default function OntologyStudio({ user, onBack }) {
       <main style={{ maxWidth: 1500, margin: "0 auto", padding: 20 }}>
         <div style={{ display: "grid", gridTemplateColumns: "250px minmax(0,1fr)", gap: 16, alignItems: "start" }}>
           <aside style={{ ...card, padding: 14, position: "sticky", top: 82 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}><GitBranch size={16} color="#2A46C4" /><b>Business objects</b><span style={{ marginLeft: "auto", font: "10px monospace", color: "#687F8E" }}>{model?.entities?.length || 0}</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}><GitBranch size={16} color="#0B7A6E" /><b>Business objects</b><span style={{ marginLeft: "auto", font: "10px monospace", color: "#687F8E" }}>{model?.entities?.length || 0}</span></div>
             <div style={{ display: "grid", gap: 5, maxHeight: "58vh", overflow: "auto" }}>
-              {model?.entities?.map((e) => <button key={e.entityKey} onClick={() => { setSelectedKey(e.entityKey); setSelectedObject(null); setImpact(null); }} style={{ border: selectedKey === e.entityKey ? `1px solid ${e.color}` : "1px solid transparent", background: selectedKey === e.entityKey ? "#EEF2FF" : "transparent", borderRadius: 9, padding: "9px", cursor: "pointer", textAlign: "left", color: "#15222D" }}>
+              {model?.entities?.map((e) => <button key={e.entityKey} onClick={() => { setSelectedKey(e.entityKey); setSelectedObject(null); setImpact(null); }} style={{ border: selectedKey === e.entityKey ? `1px solid ${e.color}` : "1px solid transparent", background: selectedKey === e.entityKey ? "#E7F2F0" : "transparent", borderRadius: 9, padding: "9px", cursor: "pointer", textAlign: "left", color: "#15222D" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 9, height: 9, borderRadius: 99, background: e.color }} /><b style={{ fontSize: 12 }}>{e.label}</b><span role="button" tabIndex={0} title={`Browse ${e.count} ${e.label} objects`}
                   onClick={(event) => { event.stopPropagation(); openObjectExplorer(e); }}
                   onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); openObjectExplorer(e); } }}
-                  style={{ marginLeft: "auto", font: "10px monospace", color: "#2A46C4", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 }}>{e.count}</span></div>
+                  style={{ marginLeft: "auto", font: "10px monospace", color: "#0B7A6E", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 }}>{e.count}</span></div>
                 <div style={{ marginLeft: 17, color: "#7B8E9A", font: "9px monospace" }}>{e.sourceKind === "core_table" ? e.sourceTable : "custom object store"}</div>
               </button>)}
             </div>
@@ -1059,7 +1059,7 @@ export default function OntologyStudio({ user, onBack }) {
                 {selectedEntity && <div style={{ ...card, padding: 16 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 12, height: 12, borderRadius: 99, background: selectedEntity.color }} /><b>{selectedEntity.label}</b><button type="button" onClick={() => openObjectExplorer(selectedEntity)}
                     title={`Browse all ${selectedEntity.count} ${selectedEntity.label} objects`}
-                    style={{ marginLeft: "auto", border: 0, background: "transparent", color: "#2A46C4", font: "600 10px 'IBM Plex Mono',monospace", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                    style={{ marginLeft: "auto", border: 0, background: "transparent", color: "#0B7A6E", font: "600 10px 'Inter',system-ui,sans-serif", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}>
                     {selectedEntity.count} objects
                   </button></div>
                   <div style={{ margin: "8px 0 12px", color: "#687F8E", fontSize: 12 }}>{selectedEntity.description}</div>
@@ -1091,7 +1091,7 @@ export default function OntologyStudio({ user, onBack }) {
                 </div>}
                 {model?.canWrite && <div style={{ ...card, padding: 16 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
-                    <Link2 size={15} color="#2A46C4" /><b>Create mapped relationship</b>
+                    <Link2 size={15} color="#0B7A6E" /><b>Create mapped relationship</b>
                     {selectedEntity && <button type="button" onClick={() => chooseRelationshipEntity("from", selectedEntity.entityKey)} style={{ ...button(), marginLeft: "auto", padding: "6px 8px" }}>Use selected as From</button>}
                   </div>
                   <div style={{ color: "#687F8E", fontSize: 11, lineHeight: 1.45, marginBottom: 10 }}>
@@ -1112,7 +1112,7 @@ export default function OntologyStudio({ user, onBack }) {
                         <datalist id="ontology-from-properties"><option value="objectKey" />{(relationshipFromEntity?.properties || []).map((property) => <option key={property.propertyKey} value={property.propertyKey}>{property.label}</option>)}</datalist>
                       </div>
                     </div>
-                    <div style={{ textAlign: "center", color: "#2A46C4", font: "700 15px monospace" }}>↓ matches ↓</div>
+                    <div style={{ textAlign: "center", color: "#0B7A6E", font: "700 15px monospace" }}>↓ matches ↓</div>
                     <div style={{ padding: 10, border: "1px solid #DCE3EC", borderRadius: 10, background: "#F8FAFD" }}>
                       <div style={{ color: "#687F8E", font: "10px monospace", marginBottom: 6 }}>TO OBJECT PROPERTY</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
@@ -1124,7 +1124,7 @@ export default function OntologyStudio({ user, onBack }) {
                       </div>
                     </div>
                     <select style={input} value={newRel.cardinality} onChange={(e) => setNewRel({ ...newRel, cardinality: e.target.value })}><option>one-to-one</option><option>one-to-many</option><option>many-to-one</option><option>many-to-many</option></select>
-                    {newRel.from_entity_key && newRel.to_entity_key && <div style={{ padding: 9, borderRadius: 9, background: "#EEF2FF", color: "#29404E", font: "10px monospace", overflowWrap: "anywhere" }}>
+                    {newRel.from_entity_key && newRel.to_entity_key && <div style={{ padding: 9, borderRadius: 9, background: "#E7F2F0", color: "#29404E", font: "10px monospace", overflowWrap: "anywhere" }}>
                       {newRel.from_entity_key}.{newRel.from_property || "objectKey"} → {newRel.to_entity_key}.{newRel.to_property || "objectKey"}
                     </div>}
                     <button onClick={createRelationship} disabled={!newRel.relationship_key || !newRel.label || !newRel.from_entity_key || !newRel.to_entity_key || !newRel.from_property || !newRel.to_property} style={button(true)}>Create mapped relationship</button>
@@ -1144,7 +1144,7 @@ export default function OntologyStudio({ user, onBack }) {
 
             {mode === "objects" && <div style={{ display: "grid", gap: 12 }}>
               <div style={{ ...card, padding: 14, display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
-                <Search size={16} color="#2A46C4" /><input style={{ ...input, flex: 1, minWidth: 220 }} placeholder={`Search ${selectedEntity?.label || "objects"}`} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Search size={16} color="#0B7A6E" /><input style={{ ...input, flex: 1, minWidth: 220 }} placeholder={`Search ${selectedEntity?.label || "objects"}`} value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button onClick={loadObjects} style={button()}><RefreshCw size={14} />Refresh</button>
               </div>
               {selectedEntity?.sourceKind === "custom" && model.canWrite && <div style={{ ...card, padding: 16 }}>
@@ -1155,10 +1155,10 @@ export default function OntologyStudio({ user, onBack }) {
                 </div>
               </div>}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 10 }}>
-                {objects.map((obj) => <button key={obj.objectKey} onClick={() => setSelectedObject(obj)} style={{ ...card, padding: 14, textAlign: "left", cursor: "pointer", borderColor: selectedObject?.objectKey === obj.objectKey ? "#2A46C4" : "#DCE3EC", color: "#15222D" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Database size={15} color={selectedEntity?.color || "#2A46C4"} /><b>{obj.objectKey}</b></div>
+                {objects.map((obj) => <button key={obj.objectKey} onClick={() => setSelectedObject(obj)} style={{ ...card, padding: 14, textAlign: "left", cursor: "pointer", borderColor: selectedObject?.objectKey === obj.objectKey ? "#0B7A6E" : "#DCE3EC", color: "#15222D" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Database size={15} color={selectedEntity?.color || "#0B7A6E"} /><b>{obj.objectKey}</b></div>
                   <div style={{ marginTop: 8, color: "#687F8E", font: "10px monospace", whiteSpace: "pre-wrap", maxHeight: 92, overflow: "hidden" }}>{JSON.stringify(obj.properties, null, 2)}</div>
-                  <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ font: "10px monospace", color: "#7B8E9A" }}>{selectedEntity?.sourceKind === "core_table" ? "read from existing table" : "custom ontology object"}</span><span onClick={(e) => { e.stopPropagation(); setSelectedObject(obj); runImpact(obj); }} style={{ color: "#2A46C4", font: "11px monospace" }}>Impact →</span></div>
+                  <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ font: "10px monospace", color: "#7B8E9A" }}>{selectedEntity?.sourceKind === "core_table" ? "read from existing table" : "custom ontology object"}</span><span onClick={(e) => { e.stopPropagation(); setSelectedObject(obj); runImpact(obj); }} style={{ color: "#0B7A6E", font: "11px monospace" }}>Impact →</span></div>
                 </button>)}
               </div>
               {!objects.length && <div style={{ ...card, padding: 30, textAlign: "center", color: "#687F8E" }}>No objects found for this organization.</div>}
@@ -1166,7 +1166,7 @@ export default function OntologyStudio({ user, onBack }) {
 
             {mode === "impact" && <div style={{ display: "grid", gap: 12 }}>
               <div style={{ ...card, padding: 14, display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" }}>
-                <Network size={16} color="#2A46C4" /><b>Impact analysis</b>
+                <Network size={16} color="#0B7A6E" /><b>Impact analysis</b>
                 <select style={{ ...input, width: 260, marginLeft: "auto" }} value={selectedObject?.objectKey || ""} onChange={(e) => setSelectedObject(objects.find((o) => o.objectKey === e.target.value) || null)}><option value="">Select {selectedEntity?.label}</option>{objects.map((o) => <option key={o.objectKey}>{o.objectKey}</option>)}</select>
                 <button onClick={() => runImpact()} disabled={!selectedObject || busy} style={button(true)}>{busy ? <Loader2 size={14} className="spin" /> : <Activity size={14} />}Trace impact</button>
               </div>
@@ -1188,7 +1188,7 @@ export default function OntologyStudio({ user, onBack }) {
 
             {mode === "ai" && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 320px", gap: 14 }}>
               <div style={{ ...card, padding: 18 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Sparkles size={18} color="#2A46C4" /><b>Ontology-aware AI</b></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}><MessageSquareText size={18} color="#0B7A6E" /><b>Ontology-aware AI</b></div>
                 <p style={{ color: "#687F8E", fontSize: 13 }}>The assistant receives this organization’s ontology, lineage, selected object and current impact graph. Existing AI metering and provider configuration remain in force.</p>
                 <textarea style={{ ...input, minHeight: 110, marginTop: 8 }} placeholder="Ask what depends on this part, where a field came from, or what action should be reviewed…" value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} />
                 <button onClick={() => askAi()} disabled={aiBusy || !aiQuestion.trim()} style={{ ...button(true), marginTop: 9 }}>{aiBusy ? <Loader2 size={14} className="spin" /> : <Send size={14} />}Ask Ontology AI</button>
@@ -1229,8 +1229,8 @@ export default function OntologyStudio({ user, onBack }) {
       {showCreate && <div role="dialog" aria-modal="true" aria-labelledby="ontology-create-title" onMouseDown={(e) => { if (e.target === e.currentTarget && !creatingEntity) setShowCreate(false); }} style={{ position: "fixed", inset: 0, zIndex: 120, display: "grid", placeItems: "center", padding: 20, background: "rgba(21,34,45,.58)", backdropFilter: "blur(5px)" }}>
         <div style={{ width: "min(620px,100%)", maxHeight: "calc(100vh - 40px)", overflow: "auto", background: "#fff", border: "1px solid #C6D2E0", borderRadius: 18, boxShadow: "0 30px 90px rgba(21,34,45,.32)" }}>
           <div style={{ padding: "18px 20px", borderBottom: "1px solid #DCE3EC", display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", color: "#fff", background: "linear-gradient(180deg,#2A46C4,#1B2E8C)" }}><Plus size={19} /></div>
-            <div><div id="ontology-create-title" style={{ font: "800 20px 'Bricolage Grotesque',sans-serif" }}>Create a new 3D entity</div><div style={{ color: "#687F8E", fontSize: 12 }}>Choose its identity and exact starting position in the ontology space.</div></div>
+            <div style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", color: "#fff", background: "#13233A" }}><Plus size={19} /></div>
+            <div><div id="ontology-create-title" style={{ font: "800 20px 'Inter',system-ui,sans-serif" }}>Create a new 3D entity</div><div style={{ color: "#687F8E", fontSize: 12 }}>Choose its identity and exact starting position in the ontology space.</div></div>
             <button type="button" onClick={() => setShowCreate(false)} disabled={creatingEntity} aria-label="Close create entity dialog" style={{ marginLeft: "auto", border: 0, background: "transparent", color: "#47606F", cursor: "pointer", padding: 7 }}><X size={19} /></button>
           </div>
           <div style={{ padding: 20, display: "grid", gap: 16 }}>
@@ -1241,7 +1241,7 @@ export default function OntologyStudio({ user, onBack }) {
             </div>
             <label style={{ color: "#47606F", fontSize: 12 }}>Description<textarea style={{ ...input, minHeight: 82, marginTop: 5, resize: "vertical" }} placeholder="What this business object represents" value={newEntity.description} onChange={(e) => setNewEntity({ ...newEntity, description: e.target.value })} /></label>
             <div style={{ padding: 14, borderRadius: 12, border: "1px solid #DCE3EC", background: "#F5F8FC" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}><Maximize2 size={16} color="#2A46C4" /><b>Starting position in 3D space</b><span style={{ marginLeft: "auto", color: "#687F8E", font: "10px monospace" }}>adjust later with the XYZ gizmo</span></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}><Maximize2 size={16} color="#0B7A6E" /><b>Starting position in 3D space</b><span style={{ marginLeft: "auto", color: "#687F8E", font: "10px monospace" }}>adjust later with the XYZ gizmo</span></div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 9 }}>
                 {["x", "y", "z"].map((axis) => <label key={axis} style={{ color: "#47606F", fontSize: 12, textTransform: "uppercase" }}>{axis}<input type="number" step="0.25" min={axis === "y" ? .8 : undefined} style={{ ...input, marginTop: 5 }} value={newEntity.position?.[axis] ?? (axis === "y" ? 1 : 0)} onChange={(e) => setNewEntity((current) => ({ ...current, position: { ...current.position, [axis]: e.target.value } }))} /></label>)}
               </div>

@@ -10,7 +10,7 @@ import OntologyStudio from "./ontology/OntologyStudio.jsx";
 import AgentStudio from "./agents/AgentStudio.jsx";
 import { getMe, logout, billingConfirm } from "./lib/api.js";
 
-const center = { minHeight: "100vh", display: "grid", placeItems: "center", background: "#F4F6FA", color: "#47606F", fontFamily: "'IBM Plex Mono',monospace" };
+const center = { minHeight: "100vh", display: "grid", placeItems: "center", background: "#F4F6FA", color: "#47606F", fontFamily: "'Inter',system-ui,sans-serif" };
 
 function Root() {
   const params = new URLSearchParams(window.location.search);
@@ -52,11 +52,11 @@ function Root() {
   if (showAuth && !state.user) return <Login onAuthed={() => { setShowAuth(false); refresh(); }} onCancel={() => setShowAuth(false)} />;
   if (adminOpen && state.user) return <Admin user={state.user} onClose={() => setAdminOpen(false)} />;
 
-  const pill = { position: "fixed", bottom: 16, zIndex: 70, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, borderRadius: 999, padding: "8px 14px", cursor: "pointer", backdropFilter: "blur(8px)" };
+  const pill = { position: "fixed", bottom: 16, zIndex: 70, fontFamily: "'Inter',system-ui,sans-serif", fontSize: 12, borderRadius: 999, padding: "8px 14px", cursor: "pointer", backdropFilter: "blur(8px)" };
   const workspaceButton = (active) => ({
     border: 0, borderRadius: 8, padding: "7px 11px", cursor: "pointer",
-    color: active ? "#fff" : "#47606F", background: active ? "#2A46C4" : "transparent",
-    font: "600 11px 'IBM Plex Mono',monospace",
+    color: active ? "#fff" : "#47606F", background: active ? "#0B7A6E" : "transparent",
+    font: "600 11px 'Inter',system-ui,sans-serif",
   });
 
   return (
@@ -78,7 +78,7 @@ function Root() {
       {state.user ? (
         <>
           <button onClick={() => setAdminOpen(true)}
-            style={{ ...pill, left: 16, color: "#fff", background: "linear-gradient(180deg,#2A46C4,#1B2E8C)", border: "none", fontWeight: 600 }}>
+            style={{ ...pill, left: 16, color: "#fff", background: "#13233A", border: "none", fontWeight: 600 }}>
             {state.user.role === "org_admin" || state.user.role === "superadmin" ? "⚙ Admin" : "⚙ Connections"}
           </button>
 
@@ -106,7 +106,7 @@ function Root() {
         </>
       ) : (
         <button onClick={() => setShowAuth(true)}
-          style={{ ...pill, left: 16, color: "#fff", background: "linear-gradient(180deg,#2A46C4,#1B2E8C)", border: "none", fontWeight: 600 }}>
+          style={{ ...pill, left: 16, color: "#fff", background: "#13233A", border: "none", fontWeight: 600 }}>
           Sign up / Log in
         </button>
       )}

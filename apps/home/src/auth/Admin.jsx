@@ -22,11 +22,11 @@ const C = {
   bg: "#F4F6FA", bg2: "#EEF2F7", panel: "#FFFFFF", panel2: "#F5F8FC",
   line: "#DCE3EC", line2: "#C6D2E0",
   ink: "#15222D", muted: "#47606F", faint: "#8093A0",
-  amber: "#2A46C4", thread: "#3E6FE0", green: "#4dcb80",
+  amber: "#0B7A6E", thread: "#2F6690", green: "#4dcb80",
   red: "#f26249", blue: "#6ab4ff",
 };
-const mono = "'IBM Plex Mono',monospace";
-const disp = "'Bricolage Grotesque',sans-serif";
+const mono = "'Inter',system-ui,sans-serif";
+const disp = "'Inter',system-ui,sans-serif";
 
 const inp = {
   fontFamily: mono, fontSize: 13, background: "rgba(255,255,255,.04)",
@@ -38,9 +38,9 @@ const btn = {
   padding: "9px 14px", cursor: "pointer", border: `1px solid ${C.line2}`,
   background: C.panel2, color: C.ink, display: "inline-flex", alignItems: "center", gap: 6,
 };
-const btnP = { ...btn, background: `linear-gradient(180deg,${C.amber},#1B2E8C)`, border: "none", color: "#ffffff" };
+const btnP = { ...btn, background: `#13233A`, border: "none", color: "#ffffff" };
 const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: 20 };
-const eyebrow = { fontFamily: mono, fontSize: 10.5, letterSpacing: ".22em", textTransform: "uppercase", color: C.amber, marginBottom: 12 };
+const eyebrow = { fontFamily: mono, fontSize: 10.5, letterSpacing: ".04em", textTransform: "uppercase", color: C.amber, marginBottom: 12 };
 
 function Tag({ tone, children }) {
   const cols = { green: C.green, red: C.red, blue: C.blue, amber: C.amber, muted: C.faint, thread: C.thread };
@@ -1160,11 +1160,11 @@ export default function Admin({ user, onClose }) {
   return (
     <div style={{ minHeight: "100vh", background: C.bg, color: C.ink, fontFamily: "'Inter',sans-serif" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
         * { box-sizing: border-box; }
         select option { background: #FFFFFF; color: #15222D; }
         input::placeholder, textarea::placeholder { color: #8093A0; }
-        input:focus, textarea:focus, select:focus { border-color: #2A46C4 !important; outline: none; }
+        input:focus, textarea:focus, select:focus { border-color: #0B7A6E !important; outline: none; }
       `}</style>
 
       <div style={{ maxWidth: 1020, margin: "0 auto", padding: "28px 22px 80px" }}>

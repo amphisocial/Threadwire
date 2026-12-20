@@ -4,11 +4,11 @@ import { billingCheckout, billingPortal } from "../lib/api.js";
 const C = {
   bg: "#F4F6FA", panel: "#F5F8FC", panel2: "#EEF2F7", bg2: "#FFFFFF",
   line: "#DCE3EC", line2: "#C6D2E0", ink: "#15222D", muted: "#47606F", faint: "#5d6f86",
-  amber: "#2A46C4", thread: "#3E6FE0", green: "#43c277", red: "#f0563a", blue: "#5aa9ff",
+  amber: "#0B7A6E", thread: "#2F6690", green: "#43c277", red: "#f0563a", blue: "#5aa9ff",
 };
-const mono = "'IBM Plex Mono',monospace";
+const mono = "'Inter',system-ui,sans-serif";
 const btn = { fontFamily: mono, fontSize: 12.5, fontWeight: 600, borderRadius: 9, padding: "10px 14px", cursor: "pointer", border: `1px solid ${C.line2}`, background: C.panel2, color: C.ink };
-const btnP = { ...btn, background: `linear-gradient(180deg,${C.amber},#1B2E8C)`, border: "none", color: "#ffffff" };
+const btnP = { ...btn, background: `#13233A`, border: "none", color: "#ffffff" };
 
 const PLAN_META = {
   free: { label: "Free", tone: C.muted, blurb: "5 assistant messages per day, reset daily." },
@@ -42,11 +42,11 @@ export function PlanCompare({ onClose, isAdmin }) {
   ];
   const cell = { padding: "10px 12px", fontSize: 12.5, borderTop: `1px solid ${C.line}` };
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: "rgba(4,7,12,.78)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18, fontFamily: "'IBM Plex Sans',sans-serif", color: C.ink }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');`}</style>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 720, background: `linear-gradient(180deg,${C.panel},${C.bg2})`, border: `1px solid ${C.line2}`, borderRadius: 16, padding: 24 }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: "rgba(4,7,12,.78)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18, fontFamily: "'Inter',sans-serif", color: C.ink }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 720, background: `${C.panel}`, border: `1px solid ${C.line2}`, borderRadius: 16, padding: 24 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-          <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800, fontSize: 20 }}>Compare plans</span>
+          <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontWeight: 800, fontSize: 20 }}>Compare plans</span>
           <span onClick={onClose} style={{ marginLeft: "auto", cursor: "pointer", color: C.faint, fontSize: 18 }}>✕</span>
         </div>
         <div style={{ border: `1px solid ${C.line}`, borderRadius: 12, overflow: "hidden" }}>
@@ -95,11 +95,11 @@ export default function Profile({ user, onClose }) {
   const limit = user.daily_limit;
 
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(4,7,12,.74)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18, fontFamily: "'IBM Plex Sans',sans-serif", color: C.ink }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');`}</style>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 480, background: `linear-gradient(180deg,${C.panel},${C.bg2})`, border: `1px solid ${C.line2}`, borderRadius: 16, padding: 24 }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(4,7,12,.74)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18, fontFamily: "'Inter',sans-serif", color: C.ink }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 480, background: `${C.panel}`, border: `1px solid ${C.line2}`, borderRadius: 16, padding: 24 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-          <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800, fontSize: 20 }}>{user.full_name || user.email}</span>
+          <span style={{ fontFamily: "'Inter',system-ui,sans-serif", fontWeight: 800, fontSize: 20 }}>{user.full_name || user.email}</span>
           <PlanBadge plan={plan} />
           {user.billing_mode === "test" && <span style={{ fontFamily: mono, fontSize: 9.5, fontWeight: 700, padding: "2px 6px", borderRadius: 6, color: C.blue, background: C.blue + "22" }}>TEST MODE</span>}
           <span onClick={onClose} style={{ marginLeft: "auto", cursor: "pointer", color: C.faint, fontSize: 18 }}>✕</span>
