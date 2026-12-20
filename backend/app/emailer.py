@@ -115,3 +115,53 @@ def send_contact_email(company: str, name: str, email: str, phone: str,
     except Exception as e:
         print(f"SMTP contact error: {e}", flush=True)
         return False
+
+
+def send_password_reset_email(to_email: str, full_name: str, reset_url: str, minutes: int) -> bool:
+    """Send a one-time password reset link. Returns False when SMTP isn't set up."""
+    if not (settings.smtp_host and settings.smtp_user and settings.smtp_pass):
+        return False
+    import html as _html
+
+    hello = f"Hi {full_name}," if full_name else "Hi,"
+    body_text = (
+        f"{hello}\n\n"
+        f"Someone asked to reset the password for your Threadwire account.\n\n"
+        f"Choose a new password: {reset_url}\n\n"
+        f"This link works once and expires in {minutes} minutes. "
+        f"If you didn't ask for this, you can ignore this email and your password stays the same."
+    )
+    body_html = f"""\
+<div style="font-family:Arial,Helvetica,sans-serif;background:#F4F6FA;padding:32px">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #DCE3EC;border-radius:14px;overflow:hidden">
+    <div style="padding:22px 28px;border-bottom:1px solid #DCE3EC">
+      <span style="color:#13233A;font-size:19px;font-weight:800">Threadwire</span>
+    </div>
+    <div style="padding:28px">
+      <h1 style="color:#15222D;font-size:21px;margin:0 0 12px">Reset your password</h1>
+      <p style="color:#47606F;font-size:15px;line-height:1.6;margin:0 0 24px">
+        {_html.escape(hello)} someone asked to reset the password for your Threadwire account.
+      </p>
+      <a href="{_html.escape(reset_url, quote=True)}" style="display:inline-block;background:#13233A;color:#ffffff;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;font-size:15px">Choose a new password</a>
+      <p style="color:#7a8fa8;font-size:12px;line-height:1.5;margin:24px 0 0">This link works once and expires in {minutes} minutes. If you didn't ask for this, ignore this email and your password stays the same.</p>
+    </div>
+  </div>
+</div>"""
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = "Reset your Threadwire password"
+    msg["From"] = settings.smtp_from or settings.smtp_user
+    msg["To"] = to_email
+    msg.attach(MIMEText(body_text, "plain", "utf-8"))
+    msg.attach(MIMEText(body_html, "html", "utf-8"))
+
+    try:
+        ctx = ssl.create_default_context()
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as s:
+            s.starttls(context=ctx)
+            s.login(settings.smtp_user, settings.smtp_pass)
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"SMTP reset error: {e}", flush=True)
+        return False

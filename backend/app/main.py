@@ -1,11 +1,14 @@
+import asyncio
+import hashlib
 import json
 import secrets
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from typing import List, Optional
 from pydantic import BaseModel, EmailStr, Field
@@ -353,6 +356,123 @@ async def logout(request: Request, resp: Response):
         resp.delete_cookie(COOKIE, path="/", domain=settings.cookie_domain)
     else:
         resp.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# password reset ("Forgot password")
+# --------------------------------------------------------------------------- #
+# A reset link carries a random token. Only its SHA-256 hash is stored, it
+# expires after RESET_MINUTES, works once, and using it signs the person out
+# everywhere. The request endpoint always answers the same way, so it never
+# shows whether an email has an account.
+RESET_MINUTES = 30
+RESET_PER_EMAIL_PER_HOUR = 3
+RESET_PER_IP = (5, 15 * 60)          # requests, window in seconds
+RESET_TRIES_PER_IP = (20, 15 * 60)   # set-password attempts, window in seconds
+_reset_hits: dict = {}
+
+
+def _client_ip(request: Request) -> str:
+    # nginx sits in front on the same machine: trust what it adds, not what
+    # the browser sends (the last X-Forwarded-For entry is nginx's own).
+    real = request.headers.get("x-real-ip")
+    if real:
+        return real.strip()[:64]
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[-1].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def _rate_limited(kind: str, ip: str, limit: tuple) -> bool:
+    count, window = limit
+    now = time.monotonic()
+    key = (kind, ip)
+    hits = [t for t in _reset_hits.get(key, []) if now - t < window]
+    if len(hits) >= count:
+        _reset_hits[key] = hits
+        return True
+    hits.append(now)
+    _reset_hits[key] = hits
+    if len(_reset_hits) > 5000:  # keep memory bounded
+        for k in list(_reset_hits)[:1000]:
+            _reset_hits.pop(k, None)
+    return False
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=10, max_length=200)
+
+
+async def _send_reset_link(email: str, ip: str) -> None:
+    try:
+        async with db.pool().acquire() as con:
+            user = await con.fetchrow(
+                "SELECT id, email, full_name, is_active FROM users WHERE lower(email) = lower($1)", email)
+            if not user or not user["is_active"]:
+                return
+            recent = await con.fetchval(
+                "SELECT count(*) FROM password_resets WHERE user_id = $1 AND created_at > now() - interval '1 hour'",
+                user["id"])
+            if recent >= RESET_PER_EMAIL_PER_HOUR:
+                return
+            token = secrets.token_urlsafe(32)
+            async with con.transaction():
+                # Only the newest link works.
+                await con.execute(
+                    "UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL", user["id"])
+                await con.execute(
+                    "INSERT INTO password_resets (user_id, token_hash, requested_ip, expires_at) "
+                    "VALUES ($1, $2, $3, now() + make_interval(mins => $4))",
+                    user["id"], _hash_token(token), ip, RESET_MINUTES)
+        url = settings.app_base_url.rstrip("/") + "/reset-password?token=" + token
+        sent = await asyncio.to_thread(
+            emailer.send_password_reset_email, user["email"], user["full_name"] or "", url, RESET_MINUTES)
+        if not sent:
+            print("password reset: email not sent (check the SMTP settings)", flush=True)
+    except Exception as e:  # never surface to the requester
+        print(f"password reset error: {e}", flush=True)
+
+
+@app.post("/api/auth/password/forgot")
+async def forgot_password(body: ForgotIn, request: Request, background: BackgroundTasks):
+    ip = _client_ip(request)
+    if _rate_limited("forgot", ip, RESET_PER_IP):
+        raise HTTPException(429, "Too many requests. Try again in a few minutes.")
+    # The lookup and the email happen after the answer is sent, so the answer
+    # and its timing are the same whether or not the email has an account.
+    background.add_task(_send_reset_link, str(body.email), ip)
+    return {"ok": True}
+
+
+@app.post("/api/auth/password/reset")
+async def reset_password(body: ResetIn, request: Request):
+    if _rate_limited("reset", _client_ip(request), RESET_TRIES_PER_IP):
+        raise HTTPException(429, "Too many tries. Try again in a few minutes.")
+    async with db.pool().acquire() as con:
+        async with con.transaction():
+            row = await con.fetchrow(
+                "SELECT r.id, r.user_id FROM password_resets r JOIN users u ON u.id = r.user_id "
+                "WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now() AND u.is_active "
+                "FOR UPDATE OF r", _hash_token(body.token))
+            if not row:
+                raise HTTPException(400, "This reset link has expired or was already used. Ask for a new one.")
+            await con.execute("UPDATE users SET password_hash = $2 WHERE id = $1",
+                              row["user_id"], hash_password(body.password))
+            await con.execute("UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL",
+                              row["user_id"])
+            # Sign out everywhere, so an old session can't outlive the change.
+            await con.execute("DELETE FROM sessions WHERE user_id = $1", row["user_id"])
     return {"ok": True}
 
 

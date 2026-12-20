@@ -22,6 +22,10 @@ export const register = (payload) =>
   fetch("/api/auth/register", opts("POST", payload)).then(jsonOrThrow);
 export const verifyMfa = (code) =>
   fetch("/api/auth/mfa/verify", opts("POST", { code })).then(jsonOrThrow);
+export const forgotPassword = (email) =>
+  fetch("/api/auth/password/forgot", opts("POST", { email })).then(jsonOrThrow);
+export const resetPassword = (token, password) =>
+  fetch("/api/auth/password/reset", opts("POST", { token, password })).then(jsonOrThrow);
 export const logout = () => fetch("/api/auth/logout", opts("POST")).then(jsonOrThrow);
 export const searchCompanies = (q) =>
   fetch("/api/companies/search?q=" + encodeURIComponent(q), { credentials: "include" })

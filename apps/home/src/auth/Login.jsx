@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { login, register, verifyMfa, searchCompanies } from "../lib/api.js";
+import { login, register, verifyMfa, searchCompanies, forgotPassword } from "../lib/api.js";
 
 const wrap = {
   minHeight: "100vh", display: "grid", placeItems: "center",
@@ -116,7 +116,8 @@ function CompanyCombobox({ name, onChange }) {
 }
 
 export default function Login({ onAuthed, onCancel }) {
-  const [mode, setMode] = useState("login");      // login | register
+  const [mode, setMode] = useState("login");      // login | register | forgot
+  const [sentTo, setSentTo] = useState("");
   const [step, setStep] = useState("form");        // form | mfa
   const [f, setF] = useState({ company_legal_name: "", state_of_incorporation: "", full_name: "", email: "", password: "" });
   const [mfaSetup, setMfaSetup] = useState(null);
@@ -214,6 +215,41 @@ export default function Login({ onAuthed, onCancel }) {
     );
   }
 
+  // ------------------------------ forgot password ---------------------------
+  const sendReset = async () => {
+    setErr("");
+    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) { setErr("Enter the email you sign in with."); return; }
+    setBusy(true);
+    try { await forgotPassword(f.email.trim()); setSentTo(f.email.trim()); }
+    catch (e) { setErr(e.message || "Something went wrong"); }
+    finally { setBusy(false); }
+  };
+  if (mode === "forgot") {
+    return (
+      <div style={wrap}>{fonts}
+        <div style={card}>
+          {Brand}
+          <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 24, fontWeight: 800, margin: "0 0 4px" }}>Reset your password</h1>
+          {sentTo ? (
+            <p style={{ ...muted, fontSize: 13.5, margin: "0 0 20px", lineHeight: 1.55 }}>
+              If <b style={{ color: "#15222D" }}>{sentTo}</b> has a Threadwire account, a reset link is on its way. It works once and expires in 30 minutes. Check your spam folder if it doesn't arrive.
+            </p>
+          ) : (
+            <>
+              <p style={{ ...muted, fontSize: 13.5, margin: "0 0 20px", lineHeight: 1.55 }}>Enter the email you sign in with and we'll send you a link to choose a new password.</p>
+              <input style={input} type="email" placeholder="Work email" value={f.email} onChange={upd("email")} onKeyDown={(e) => e.key === "Enter" && sendReset()} autoFocus />
+              {err && <div style={{ color: "#f0563a", fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
+              <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={sendReset} disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
+            </>
+          )}
+          <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
+            <span style={{ color: "#0B7A6E", cursor: "pointer" }} onClick={() => { setErr(""); setSentTo(""); setMode("login"); }}>← Back to sign in</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // -------------------------------- form step ------------------------------
   return (
     <div style={wrap}>{fonts}
@@ -242,6 +278,12 @@ export default function Login({ onAuthed, onCancel }) {
         <input style={input} type="password" placeholder={mode === "login" ? "Password" : "Password (min 10 characters)"}
                value={f.password} onChange={upd("password")} onKeyDown={(e) => e.key === "Enter" && submitForm()} />
 
+        {mode === "login" && (
+          <div style={{ textAlign: "right", margin: "-4px 0 10px" }}>
+            <span style={{ color: "#0B7A6E", cursor: "pointer", fontSize: 12.5 }}
+                  onClick={() => { setErr(""); setSentTo(""); setMode("forgot"); }}>Forgot password?</span>
+          </div>
+        )}
         {err && <div style={{ color: "#f0563a", fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
 
         <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submitForm} disabled={busy}>
