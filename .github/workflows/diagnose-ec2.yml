@@ -49,6 +49,20 @@ jobs:
           REMOTE
           echo "ssh exit: $?" >> out.txt
           rm -f ~/.ssh/k
+          {
+            echo "#SEC public"
+            ips=$(getent ahostsv4 threadwire.ai | awk '{print $1}' | sort -u | tr '\n' ' ')
+            host_ip=$(getent ahostsv4 "$EC2_HOST" | awk '{print $1}' | sort -u | tr '\n' ' ')
+            echo "threadwire.ai resolves to: $ips"
+            if [ "$ips" = "$host_ip" ]; then echo "same as the deploy server: yes"; else echo "same as the deploy server: NO"; fi
+            echo "cname: $(dig +short CNAME threadwire.ai 2>/dev/null)"
+            for h in threadwire.ai www.threadwire.ai; do
+              page=$(curl -s --max-time 15 "https://$h/")
+              echo "$h title: $(echo "$page" | grep -o '<title>[^<]*' | head -1)"
+              echo "$h bundle: $(echo "$page" | grep -o 'assets/index-[^\"]*' | head -2 | tr '\n' ' ')"
+              echo "$h headers: $(curl -sI --max-time 15 "https://$h/" | grep -iE '^(server|via|x-cache|age|cache-control|cf-)' | tr -d '\r' | tr '\n' ' ')"
+            done
+          } >> out.txt 2>&1
           cat out.txt
           # Turn each section into an annotation so it can be read without the log.
           python3 - <<'PY'
