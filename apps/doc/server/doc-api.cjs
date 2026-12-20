@@ -7,12 +7,13 @@
  *  - Sign-in is the normal Threadwire account: each request's cookie is passed
  *    to the existing API (/api/me on 127.0.0.1:8000) to find out who it is.
  *  - Each company gets its own vault. By default (DOC_STORE=postgres, how
- *    pm2 runs it) the records live in the main Threadwire Postgres database, in the
- *    tables from db/migrations/023_docs.sql:
- *        doc_vaults  one row per company: documents, versions, workflows,
- *                    permissions, comments and the audit trail
- *        doc_files   checksum, size and type of every stored file
- *        doc_events  one row per change
+ *    pm2 runs it) the records live in the main Threadwire Postgres database,
+ *    each part in its own table (db/migrations/023_docs.sql and
+ *    025_docs_tables.sql; the mapping is in pgmodel.cjs): classes, properties,
+ *    workflows, records, versions, files, details, signatures, permissions,
+ *    comments, tasks, share links and a hash-chained audit trail. After each
+ *    change only the rows that changed are written. doc_events gets one row
+ *    per change. Search runs in Postgres (GET /api/doc/search).
  *    The database address comes from DATABASE_URL, or from backend/.env.
  *    File contents stay on disk under ${DOC_DATA_DIR} (default:
  *    ~/threadwire-doc-data), outside the deployed app folder:
@@ -44,6 +45,7 @@ const MAX_JSON = 24 * 1024 * 1024;
 const ADMIN_ROLES = new Set(["org_admin", "superadmin", "admin", "owner"]);
 
 let core; // ES modules shared with the browser, loaded at start
+const pgm = require("./pgmodel.cjs");
 const vaults = new Map(); // orgId -> { state, chain }
 const authCache = new Map(); // cookie -> { at, ident, status, detail }
 
@@ -92,30 +94,65 @@ const fileStore = {
   },
 };
 
+// Postgres: each part of the vault in its own table (pgmodel.cjs and
+// db/migrations/025_docs_tables.sql). After each change only the rows that
+// changed are written, in the same transaction as the change log entry.
+const pgIndex = new Map(); // org -> the rows as last written, to compare against
+
+async function inTx(fn) {
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const out = await fn(c);
+    await c.query("COMMIT");
+    return out;
+  } catch (e) {
+    await c.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 const pgStore = {
   async load(org) {
-    const r = await pool.query("SELECT state FROM doc_vaults WHERE org_id = $1", [org]);
-    return r.rows[0] ? r.rows[0].state : null;
+    return inTx(async (c) => {
+      const row = (await c.query("SELECT format, state FROM doc_vaults WHERE org_id = $1 FOR UPDATE", [org])).rows[0];
+      if (!row) return null;
+      if (row.format === null && row.state) {
+        // Saved before migration 025 as one JSON document: copy it into the tables once.
+        const next = pgm.index(pgm.toRows(row.state, core));
+        await pgm.save(c, org, null, next);
+        await c.query("UPDATE doc_vaults SET state = NULL, updated_at = now() WHERE org_id = $1", [org]);
+        pgIndex.set(org, next);
+        log("copied vault for org", org, "into the Docs tables");
+        return row.state;
+      }
+      const state = await pgm.load(c, org);
+      if (state) pgIndex.set(org, pgm.index(pgm.toRows(state, core)));
+      return state;
+    });
   },
   async create(org, state) {
-    await pool.query("INSERT INTO doc_vaults (org_id, state, rev) VALUES ($1, $2, $3) ON CONFLICT (org_id) DO NOTHING", [org, state, state.rev || 0]);
+    await inTx(async (c) => {
+      const r = await c.query("INSERT INTO doc_vaults (org_id, rev) VALUES ($1, 0) ON CONFLICT (org_id) DO NOTHING", [org]);
+      if (!r.rowCount) return; // someone else made it first
+      const next = pgm.index(pgm.toRows(state, core));
+      await pgm.save(c, org, null, next);
+      pgIndex.set(org, next);
+    });
   },
   async save(org, state, event) {
-    const c = await pool.connect();
-    try {
-      await c.query("BEGIN");
-      await c.query("UPDATE doc_vaults SET state = $2, rev = $3, updated_at = now() WHERE org_id = $1", [org, state, state.rev || 0]);
+    const next = pgm.index(pgm.toRows(state, core));
+    await inTx(async (c) => {
+      await pgm.save(c, org, pgIndex.get(org) || null, next);
+      await c.query("UPDATE doc_vaults SET updated_at = now() WHERE org_id = $1", [org]);
       if (event) {
         await c.query("INSERT INTO doc_events (org_id, rev, user_email, op, object_id) VALUES ($1, $2, $3, $4, $5)",
           [org, state.rev || 0, event.by || null, String(event.op).slice(0, 80), event.objectId ? String(event.objectId).slice(0, 80) : null]);
       }
-      await c.query("COMMIT");
-    } catch (e) {
-      await c.query("ROLLBACK").catch(() => {});
-      throw e;
-    } finally {
-      c.release();
-    }
+    });
+    pgIndex.set(org, next);
   },
   async noteFile(org, sha, size, mime) {
     await pool.query("INSERT INTO doc_files (org_id, sha256, size_bytes, mime) VALUES ($1, $2, $3, $4) ON CONFLICT (org_id, sha256) DO NOTHING", [org, sha, size, mime]);
@@ -134,8 +171,9 @@ async function openStore() {
   const { Pool } = require("pg");
   pool = new Pool({ connectionString: url, max: 5 });
   pool.on("error", (e) => log("postgres pool error", e.message));
-  const t = await pool.query("SELECT to_regclass('doc_vaults') AS v, to_regclass('doc_files') AS f, to_regclass('doc_events') AS e");
-  if (!t.rows[0].v || !t.rows[0].f || !t.rows[0].e) throw new Error("The Docs tables are missing. Run db/migrations/023_docs.sql.");
+  const t = await pool.query("SELECT to_regclass('doc_vaults') AS v, to_regclass('doc_files') AS f, to_regclass('doc_events') AS e, to_regclass('doc_objects') AS o, to_regclass('doc_audit') AS a");
+  if (!t.rows[0].v || !t.rows[0].f || !t.rows[0].e) throw new Error("The Docs tables are missing. Run db/migrations/023_docs.sql and 025_docs_tables.sql.");
+  if (!t.rows[0].o || !t.rows[0].a) throw new Error("The Docs tables are missing. Run db/migrations/025_docs_tables.sql.");
   store = pgStore;
   await importFileVaults();
 }
@@ -460,6 +498,92 @@ async function route(req, res) {
     return streamFile(res, blobPath(s.v.org, bm[1]), meta, { download: url.searchParams.get("download") === "1" });
   }
 
+  // Full-text search in Postgres, limited to records this person may read.
+  // Answers the ids that match and a score; the browser applies the filters.
+  if (p === "/api/doc/search" && m === "GET") {
+    const s = await session(req, res);
+    if (!s) return;
+    if (store !== pgStore) return fail(res, 501, "Search on the server needs the Postgres store.");
+    const text = String(url.searchParams.get("q") || "").trim().slice(0, 300);
+    if (!text) return send(res, 200, { hits: [] });
+    const user = core.vault.getUser(s.v.state, s.user.id);
+    const readable = Object.values(s.v.state.objects).filter((o) => core.vault.canRead(s.v.state, user, o)).map((o) => o.id);
+    const r = await pool.query(`
+      WITH q AS (SELECT websearch_to_tsquery('english', $2) AS q),
+      cur AS (
+        SELECT object_id, max(v) AS v FROM doc_versions
+        WHERE org_id = $1 AND object_id = ANY($3) GROUP BY object_id
+      ),
+      in_files AS (
+        SELECT vf.object_id, max(ts_rank(f.text_tsv, q.q)) AS r
+        FROM cur
+        JOIN doc_version_files vf ON vf.org_id = $1 AND vf.object_id = cur.object_id AND vf.v = cur.v
+        JOIN doc_files f ON f.org_id = $1 AND f.sha256 = vf.sha256
+        CROSS JOIN q
+        WHERE f.text_tsv @@ q.q
+        GROUP BY vf.object_id
+      ),
+      in_details AS (
+        SELECT o.id AS object_id, ts_rank(o.search_tsv, q.q) * 2 AS r
+        FROM doc_objects o CROSS JOIN q
+        WHERE o.org_id = $1 AND o.id = ANY($3) AND o.search_tsv @@ q.q
+      )
+      SELECT object_id AS id, sum(r)::float AS score
+      FROM (SELECT * FROM in_files UNION ALL SELECT * FROM in_details) x
+      GROUP BY object_id ORDER BY score DESC LIMIT 1000`, [s.v.org, text, readable]);
+    return send(res, 200, { hits: r.rows });
+  }
+
+  // Fills an empty company vault with the example documents of a made-up
+  // fabrication shop, so a demo has something in it. Admins only.
+  if (p === "/api/doc/sample" && m === "POST") {
+    await readJson(req);
+    const s = await session(req, res);
+    if (!s) return;
+    if (s.user.role !== "admin") return fail(res, 403, "Only an admin can load sample documents.");
+    if (Object.keys(s.v.state.objects).length) return fail(res, 409, "Sample documents can only go into an empty vault.");
+    const org = s.v.org;
+    const demo = await core.seed.buildDemoVault({
+      putBlob: async (text, mime) => {
+        const buf = Buffer.from(text, "utf8");
+        const sha = crypto.createHash("sha256").update(buf).digest("hex");
+        const file = blobPath(org, sha);
+        await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+        if (!fs.existsSync(file)) await fsp.writeFile(file, buf, { mode: 0o600 });
+        await store.noteFile(org, sha, buf.length, mime);
+        return { sha, size: buf.length };
+      },
+    });
+    try {
+      const count = await withVault(s.v, (st) => {
+        if (Object.keys(st.objects).length) throw Object.assign(new Error("Sample documents can only go into an empty vault."), { status: 409 });
+        // The example structure: object types, properties, classes and workflows.
+        for (const k of ["objectTypes", "props", "workflows", "classes"]) st[k] = demo[k];
+        st.views = demo.views.concat(st.views.filter((v) => !v.builtin && !demo.views.some((d) => d.id === v.id)));
+        // Example people join the people already here; the admins here approve too.
+        for (const u of demo.users) if (!core.vault.getUser(st, u.id)) st.users.push(u);
+        for (const g of demo.groups) {
+          const mine = st.groups.find((x) => x.id === g.id);
+          if (mine) mine.members = [...new Set([...mine.members, ...g.members])];
+          else st.groups.push(g);
+        }
+        const approvers = st.groups.find((x) => x.id === "g_approvers");
+        if (approvers) for (const u of st.users) if (u.role === "admin" && !approvers.members.includes(u.id)) approvers.members.push(u.id);
+        st.objects = demo.objects;
+        st.assignments = demo.assignments;
+        st.shareLinks = demo.shareLinks;
+        st.notifications = st.notifications.concat(demo.notifications);
+        st.audit = st.audit.concat(demo.audit);
+        st.audit.push({ id: core.vault.uid("a"), at: new Date().toISOString(), by: s.user.id, action: "sample-documents-loaded", objectId: null, title: null, detail: `${Object.keys(demo.objects).length} example records` });
+        st.rev = (st.rev || 0) + 1;
+        return Object.keys(demo.objects).length;
+      }, { by: s.user.id, op: "loadSample" });
+      return send(res, 200, { count, state: core.vault.visibleState(s.v.state, core.vault.getUser(s.v.state, s.user.id)) });
+    } catch (e) {
+      return fail(res, e.status || 500, e.status ? e.message : "Something went wrong loading the sample documents.");
+    }
+  }
+
   if (p === "/api/doc/ask" && m === "POST") {
     const body = await readJson(req);
     const s = await session(req, res);
@@ -492,7 +616,8 @@ async function main() {
   const { pathToFileURL } = require("url");
   const vault = await import(pathToFileURL(path.join(__dirname, "../src/core/vault.js")).href);
   const ai = await import(pathToFileURL(path.join(__dirname, "../src/core/ai.js")).href);
-  core = { vault, ai };
+  const seed = await import(pathToFileURL(path.join(__dirname, "../src/core/seed.js")).href);
+  core = { vault, ai, seed };
   await openStore();
   await loadAllVaults();
   const server = http.createServer((req, res) => {

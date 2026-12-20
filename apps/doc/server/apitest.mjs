@@ -150,12 +150,30 @@ try {
   await new Promise((r) => proc2.stdout.once("data", r));
   const after = await call("GET", "/api/doc/state", { sid: "s-ann" });
   check(after.json.objects[docId] && after.json.objects[docId].acks.length === 1, "vault survives a restart");
+  if (pool) {
+    const sr = await call("GET", "/api/doc/search?q=" + encodeURIComponent("fastener torque"), { sid: "s-ann" });
+    check(sr.status === 200 && sr.json.hits.some((h) => h.id === docId), "search in Postgres finds words inside a file");
+    const se = await call("GET", "/api/doc/search?q=torque", { sid: "s-eve" });
+    check(se.status === 200 && !se.json.hits.some((h) => h.id === docId), "search never shows another company's records");
+    check((await call("POST", "/api/doc/sample", { sid: "s-bob", body: {} })).status === 403, "only an admin can load sample documents");
+    check((await call("POST", "/api/doc/sample", { sid: "s-ann", body: {} })).status === 409, "sample documents only go into an empty vault");
+    const eveBefore = Object.keys((await call("GET", "/api/doc/state", { sid: "s-eve" })).json.objects).length;
+    const smp = eveBefore ? null : await call("POST", "/api/doc/sample", { sid: "s-eve", body: {} });
+    check(smp && smp.status === 200 && smp.json.count > 10 && Object.keys(smp.json.state.objects).length === smp.json.count, "an admin loads sample documents into an empty vault");
+    const sg = await call("GET", "/api/doc/search?q=" + encodeURIComponent("torque wrench"), { sid: "s-eve" });
+    check(sg.status === 200 && sg.json.hits.length > 0, "sample documents can be searched");
+  }
   proc2.kill("SIGTERM");
   await new Promise((r) => proc2.once("exit", r));
   if (pool) {
     const acme = "11111111-1111-1111-1111-111111111111";
-    const v = await pool.query("SELECT rev, state->'objects' ? $2 AS has FROM doc_vaults WHERE org_id = $1", [acme, docId]);
-    check(v.rows[0] && v.rows[0].has && Number(v.rows[0].rev) === after.json.rev, "records are in the doc_vaults table");
+    const v = await pool.query("SELECT rev, state FROM doc_vaults WHERE org_id = $1", [acme]);
+    const o = await pool.query("SELECT title FROM doc_objects WHERE org_id = $1 AND id = $2", [acme, docId]);
+    const vf = await pool.query("SELECT count(*)::int AS n FROM doc_version_files WHERE org_id = $1 AND object_id = $2", [acme, docId]);
+    check(v.rows[0] && v.rows[0].state === null && Number(v.rows[0].rev) === after.json.rev && o.rows.length === 1 && vf.rows[0].n > 0, "records are in their own tables (doc_objects, doc_version_files)");
+    const pgm = createRequire(import.meta.url)("./pgmodel.cjs");
+    const chain = await pgm.verifyAudit(pool, acme);
+    check(chain.ok && chain.rows > 5, "the audit trail is hash-chained and checks out");
     const f = await pool.query("SELECT sha256, size_bytes FROM doc_files WHERE org_id = $1 ORDER BY sha256", [acme]);
     check(f.rows.length === 2 && f.rows.some((r) => r.sha256 === spec.file.sha && Number(r.size_bytes) === spec.file.size), "uploaded files are listed in doc_files");
     const e = await pool.query("SELECT op, user_email, object_id FROM doc_events WHERE org_id = $1 ORDER BY id", [acme]);

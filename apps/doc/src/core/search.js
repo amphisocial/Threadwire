@@ -147,15 +147,16 @@ export function parseQuery(s, q) {
   return { text: free.join(" "), filters };
 }
 
-export function search(s, user, { q = "", filters = {}, limit = 200 } = {}, now = Date.now()) {
+// hits: optional Map of id -> score from the server's full-text search. When
+// given, it ranks the free words instead of the in-browser index.
+export function search(s, user, { q = "", filters = {}, limit = 200, hits = null } = {}, now = Date.now()) {
   const parsed = parseQuery(s, q);
   const f = { ...parsed.filters, ...filters, props: { ...parsed.filters.props, ...(filters.props || {}) } };
   const terms = tokenize(parsed.text);
   const cand = Object.values(s.objects).filter((o) => matchesFilter(s, user, o, f, now));
   let results;
   if (terms.length) {
-    const idx = buildIndex(s);
-    const scores = bm25(idx, terms, new Set(cand.map((o) => o.id)));
+    const scores = hits || bm25(buildIndex(s), terms, new Set(cand.map((o) => o.id)));
     results = cand.filter((o) => scores.has(o.id)).map((o) => ({ obj: o, score: scores.get(o.id) }));
     results.sort((a, b) => b.score - a.score);
   } else {

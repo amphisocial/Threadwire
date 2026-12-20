@@ -215,6 +215,17 @@ export class ServerVault extends Emitter {
   async ask(question, scope) {
     return j(await fetch("/api/doc/ask", send("POST", { question, scope })));
   }
+  // Full-text search done by the server in Postgres: ids and scores.
+  async searchText(text) {
+    const out = await j(await fetch("/api/doc/search?q=" + encodeURIComponent(text), { credentials: "include" }));
+    return new Map(out.hits.map((h) => [h.id, h.score]));
+  }
+  async loadSample() {
+    const out = await j(await fetch("/api/doc/sample", send("POST", {})));
+    this.state = out.state;
+    this.emit();
+    return out.count;
+  }
   shareUrl(tokenValue) {
     return `${location.origin}/s/${tokenValue}`;
   }

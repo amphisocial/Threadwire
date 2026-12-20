@@ -14,11 +14,24 @@ function Highlight({ text, terms }) {
 }
 
 export default function SearchPage({ initial }) {
-  const { state, user, open, run, go } = useApp();
+  const { state, user, open, run, go, vault } = useApp();
   const [q, setQ] = useState(initial);
   const [f, setF] = useState({});
   useEffect(() => setQ(initial), [initial]);
-  const res = useMemo(() => search(state, user, { q, filters: { ...f, props: f.props || {} } }), [state, user, q, f]);
+  // On the company vault, the words are searched in Postgres; the filters
+  // still run here. If the server search fails, the browser index is used.
+  const words = useMemo(() => parseQuery(state, q).text.trim(), [state, q]);
+  const [server, setServer] = useState(null); // { words, rev, hits }
+  useEffect(() => {
+    if (vault.mode !== "server" || !words || !vault.searchText) return;
+    let live = true;
+    const t = setTimeout(() => {
+      vault.searchText(words).then((hits) => { if (live) setServer({ words, rev: state.rev, hits }); }).catch(() => { if (live) setServer({ words, rev: state.rev, hits: null }); });
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [vault, words, state.rev]);
+  const hits = server && server.words === words ? server.hits : null;
+  const res = useMemo(() => search(state, user, { q, filters: { ...f, props: f.props || {} }, hits }), [state, user, q, f, hits]);
   const setFilter = (k, v) => setF((x) => { const n = { ...x }; if (v === undefined || v === null || v === "") delete n[k]; else n[k] = v; return n; });
   const setPropFilter = (k, v) => setF((x) => { const props = { ...(x.props || {}) }; if (!v) delete props[k]; else props[k] = v; return { ...x, props }; });
   const active = Object.keys(f).filter((k) => k !== "props").length + Object.keys(f.props || {}).length;
