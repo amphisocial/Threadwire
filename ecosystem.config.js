@@ -24,7 +24,7 @@ module.exports = {
       script: "apps/doc/server/doc-api.cjs",
       cwd: "/opt/threadwire",
       autorestart: true,
-      env: { PORT: "8004", HOST: "127.0.0.1", TW_API_URL: "http://127.0.0.1:8000", DOC_DATA_DIR: require("path").join(require("os").homedir(), "threadwire-doc-data") },
+      env: { PORT: "8004", HOST: "127.0.0.1", TW_API_URL: "http://127.0.0.1:8000", DOC_STORE: "postgres", DOC_DATA_DIR: require("path").join(require("os").homedir(), "threadwire-doc-data") },
     },
   ],
 };

@@ -42,9 +42,19 @@ marketing mode and still resolves products at runtime.
 
 Added alongside the others without changing them. It brings two PM2 processes:
 `tw-doc` serves `apps/doc/dist` on 4004, and `tw-doc-api` (a small Node server,
-`apps/doc/server/doc-api.cjs`, bound to 127.0.0.1:8004) keeps each company's
-document vault in `~/threadwire-doc-data/<org_id>/`. Sign-in reuses the main
+`apps/doc/server/doc-api.cjs`, bound to 127.0.0.1:8004). Each company's
+document records (documents, versions, workflows, permissions, comments, audit
+trail) live in the main Postgres database, in the `doc_vaults`, `doc_files` and
+`doc_events` tables from `db/migrations/023_docs.sql`. `tw-doc-api` reads the
+database address from `DATABASE_URL` in `backend/.env`. The uploaded files
+themselves stay on disk in `~/threadwire-doc-data/<org_id>/files/`, one file
+per checksum, and `doc_files` lists them. Sign-in reuses the main
 `threadwire-api` session cookie, so there is no second login.
+
+If the Docs tables are missing, `tw-doc-api` stops at startup with "The Docs
+tables are missing" (run the migration, then `pm2 restart tw-doc-api`). Any
+older `vault.json` left on disk is copied into Postgres once at startup and
+renamed to `vault.json.imported`.
 
 nginx gets its **own new file** (`deploy/nginx-doc.conf`, installed as
 `threadwire-doc`); the existing `threadwire` nginx file is not edited.

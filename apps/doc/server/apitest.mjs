@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PEOPLE = {
@@ -34,11 +35,25 @@ const auth = http.createServer((req, res) => {
   }
   res.writeHead(404); res.end();
 });
+// With DOC_STORE=postgres and DATABASE_URL set, run the same checks against a
+// real Postgres database. The two test companies are added (and their Docs
+// rows cleared) first, and removed again at the end.
+const ORGS = { "11111111-1111-1111-1111-111111111111": "Acme Fabrication", "22222222-2222-2222-2222-222222222222": "Other Co" };
+let pool = null;
+if (process.env.DOC_STORE === "postgres") {
+  const { Pool } = createRequire(import.meta.url)("pg");
+  pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  for (const [id, name] of Object.entries(ORGS)) {
+    await pool.query("DELETE FROM organizations WHERE id = $1", [id]);
+    await pool.query("INSERT INTO organizations (id, legal_name, normalized_name) VALUES ($1, $2, $3)", [id, name, "doc-apitest-" + id]);
+  }
+}
+
 await new Promise((r) => auth.listen(0, "127.0.0.1", r));
 const authPort = auth.address().port;
 const data = mkdtempSync(path.join(tmpdir(), "twdoc-"));
 const PORT = 18000 + Math.floor(Math.random() * 1000);
-const proc = spawn(process.execPath, [path.join(here, "doc-api.cjs")], { env: { ...process.env, PORT: String(PORT), DOC_DATA_DIR: data, TW_API_URL: `http://127.0.0.1:${authPort}` }, stdio: ["ignore", "pipe", "inherit"] });
+const proc = spawn(process.execPath, [path.join(here, "doc-api.cjs")], { env: { ...process.env, DOC_STORE: process.env.DOC_STORE || "files", PORT: String(PORT), DOC_DATA_DIR: data, TW_API_URL: `http://127.0.0.1:${authPort}` }, stdio: ["ignore", "pipe", "inherit"] });
 await new Promise((r) => proc.stdout.once("data", r));
 
 const base = `http://127.0.0.1:${PORT}`;
@@ -131,11 +146,23 @@ try {
   // Restart and check everything was saved to disk.
   proc.kill("SIGTERM");
   await new Promise((r) => proc.once("exit", r));
-  const proc2 = spawn(process.execPath, [path.join(here, "doc-api.cjs")], { env: { ...process.env, PORT: String(PORT), DOC_DATA_DIR: data, TW_API_URL: `http://127.0.0.1:${authPort}` }, stdio: ["ignore", "pipe", "inherit"] });
+  const proc2 = spawn(process.execPath, [path.join(here, "doc-api.cjs")], { env: { ...process.env, DOC_STORE: process.env.DOC_STORE || "files", PORT: String(PORT), DOC_DATA_DIR: data, TW_API_URL: `http://127.0.0.1:${authPort}` }, stdio: ["ignore", "pipe", "inherit"] });
   await new Promise((r) => proc2.stdout.once("data", r));
   const after = await call("GET", "/api/doc/state", { sid: "s-ann" });
   check(after.json.objects[docId] && after.json.objects[docId].acks.length === 1, "vault survives a restart");
   proc2.kill("SIGTERM");
+  await new Promise((r) => proc2.once("exit", r));
+  if (pool) {
+    const acme = "11111111-1111-1111-1111-111111111111";
+    const v = await pool.query("SELECT rev, state->'objects' ? $2 AS has FROM doc_vaults WHERE org_id = $1", [acme, docId]);
+    check(v.rows[0] && v.rows[0].has && Number(v.rows[0].rev) === after.json.rev, "records are in the doc_vaults table");
+    const f = await pool.query("SELECT sha256, size_bytes FROM doc_files WHERE org_id = $1 ORDER BY sha256", [acme]);
+    check(f.rows.length === 2 && f.rows.some((r) => r.sha256 === spec.file.sha && Number(r.size_bytes) === spec.file.size), "uploaded files are listed in doc_files");
+    const e = await pool.query("SELECT op, user_email, object_id FROM doc_events WHERE org_id = $1 ORDER BY id", [acme]);
+    const ops = e.rows.map((r) => r.op);
+    check(ops.includes("createObject") && ops.includes("transition") && ops.includes("share-link-download") && e.rows.find((r) => r.op === "acknowledge").user_email === "bob@acme.example", "each change is logged in doc_events");
+    check(!e.rows.some((r) => r.op === "updateMetadata"), "a refused change leaves no log entry");
+  }
 } catch (e) {
   failed++;
   console.log("FAIL", e.stack);
@@ -143,6 +170,10 @@ try {
   try { proc.kill("SIGTERM"); } catch { /* already stopped */ }
   auth.close();
   rmSync(data, { recursive: true, force: true });
+  if (pool) {
+    for (const id of Object.keys(ORGS)) await pool.query("DELETE FROM organizations WHERE id = $1", [id]).catch(() => {});
+    await pool.end();
+  }
 }
 console.log(failed ? `${failed} FAILED` : "ALL API CHECKS PASSED");
 process.exit(failed ? 1 : 0);
