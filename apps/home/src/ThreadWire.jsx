@@ -247,7 +247,7 @@ const Styles = () => (
     }
     .tf-dark .tf-btn-primary{background:#EEF2F6;border-color:#EEF2F6;color:#05070A}
     .tf-dark .tf-btn-primary:hover{background:#FFFFFF;border-color:#FFFFFF;color:#05070A}
-    .tf-dark .tf-btn-ghost,.tf-dark .tf-btn{background:transparent}
+    .tf-dark .tf-btn-ghost,.tf-dark .tf-btn:not(.tf-btn-primary){background:transparent}
     .tf-dark .tf-btn:hover{border-color:var(--ink)}
     .tf-dark .tf-panel,.tf-dark .tf-tile{box-shadow:none}
     .tf-dark .tf-tile:hover{box-shadow:none;border-color:var(--line2)}
