@@ -236,7 +236,9 @@ export class ServerVault extends Emitter {
 // answers, a sign-in screen if it answers "not signed in", and the browser
 // demo vault if there's no document API (the preview, or a dev server).
 export async function detect() {
-  if (new URLSearchParams(location.search).get("demo") === "1" || store.sget("twdocs.demo") === "1") return { kind: "local" };
+  const qs = new URLSearchParams(location.search);
+  // ?demo=1 here, or ?try=1 from the "Try with sample data" button on threadwire.ai
+  if (qs.get("demo") === "1" || qs.get("try") === "1" || store.sget("twdocs.demo") === "1") return { kind: "local" };
   // On the real site, a document service that isn't answering is an error,
   // never a quiet switch to the demo vault (someone could file real work there).
   const live = /(^|\.)threadwire\.ai$/.test(location.hostname);

@@ -22,7 +22,7 @@ function Boot() {
         } else if (d.kind === "down") {
           setSt({ phase: "error", detail: "The document service isn't answering right now. Give it a minute and try again." });
         } else {
-          if (new URLSearchParams(location.search).get("demo") === "1") store.sset("twdocs.demo", "1");
+          { const qs = new URLSearchParams(location.search); if (qs.get("demo") === "1" || qs.get("try") === "1") store.sset("twdocs.demo", "1"); }
           const v = await new LocalVault().init();
           setSt({ phase: "app", vault: v, note: d.note });
         }
