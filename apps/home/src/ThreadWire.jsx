@@ -79,10 +79,22 @@ const PRODUCTS = {
     home: "requirements",
     entKey: "requirements_enabled",
   },
+  /* Threadwire Docs is its own app (apps/doc) at doc.threadwire.ai. It is
+     listed here only so the marketing site can link to it and show its
+     product page; it has no tabs in this app and isn't in PRODUCT_ORDER. */
+  doc: {
+    key: "doc", name: "Document Management", short: "Docs",
+    tag: "Documents & Approvals", tone: "var(--amber)", icon: FileText,
+    subdomain: "doc",
+    marketingRoute: "product-doc",
+    tabs: [],
+    home: "home",
+    entKey: "doc_enabled",
+  },
 };
 const PRODUCT_ORDER = ["workforce", "delivery", "requirements"];
 /* Products linked from the marketing site. Requirements is not advertised there. */
-const MARKETING_PRODUCT_ORDER = ["delivery", "workforce"];
+const MARKETING_PRODUCT_ORDER = ["delivery", "workforce", "doc"];
 
 /* Which product owns a given signed-in app route (for gating). */
 function productForRoute(route) {
@@ -421,7 +433,7 @@ function ProductsMenu({ go, route }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-  const onProduct = (route === "product-delivery" || route === "product-workforce" || route === "product-requirements");
+  const onProduct = MARKETING_PRODUCT_ORDER.some((k) => route === PRODUCTS[k].marketingRoute);
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <span className="tf-link" onClick={() => setOpen((o) => !o)}
@@ -1557,6 +1569,38 @@ const PRODUCT_CONTENT = {
     ],
     pricing: "contact",
   },
+};
+
+PRODUCT_CONTENT.doc = {
+  eyebrow: "Product · Document Management",
+  hero: "Find any document by what it is, not the folder someone saved it in.",
+  sub: "Threadwire Docs keeps your quotes, drawings, contracts, certificates and work instructions in one place, tagged by customer, job and type. Versions, approvals and who can see what are built in, and you can ask it questions in plain English.",
+  why: {
+    problem: "The right file is always in someone else's folder.",
+    body: "Small companies keep documents across shared drives, email attachments and desktops. The latest drawing, the signed quote or the expiring certificate takes a search through three places and a phone call, and nobody is sure which copy is current.",
+    points: [
+      ["Tagged by customer, job and type", "Each document carries what it is, so the same file shows up under its customer, its job and its type without copies."],
+      ["One current version", "Check out to edit, check back in, and keep every earlier version with who changed what and when."],
+      ["Approvals with sign-off", "Route a document for review and approval, with a typed e-signature and the reason recorded."],
+      ["Who can see what", "Set access by person or group, keep HR and finance files private, and share a single file by link when you need to."],
+    ],
+  },
+  assistant: {
+    name: "Thread — for Docs",
+    body: "The assistant reads only the documents you're allowed to open, answers from them and links to the file behind each answer. It also suggests the customer, job and type when you upload something new.",
+    examples: [
+      "What are the payment terms in our contract with Northwind?",
+      "Which supplier certificates expire in the next 60 days?",
+      "Show me the latest approved drawing for job 2417.",
+    ],
+  },
+  workflows: [
+    ["Filing new documents", "Reads each upload, suggests its customer, job, type and key dates, and warns you if the same file is already stored."],
+    ["Review and approval", "Moves a document through draft, review and approved, assigns the next person and records each signature."],
+    ["Expiry and review reminders", "Watches contract end dates, certificate expiries and review dates and puts them in front of the owner."],
+    ["Retention and legal hold", "Flags documents that have reached their retention date and keeps anything on legal hold from being deleted."],
+  ],
+  pricing: "contact",
 };
 
 // Product pages that open on a background video
@@ -3162,7 +3206,7 @@ function ContactModal({ onClose, product }) {
               <label style={{ display: "block" }}>
                 <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 5 }}>Which product are you interested in?</div>
                 <select className="tf-input" value={f.product} onChange={set("product")} style={{ appearance: "none", cursor: "pointer" }}>
-                  {[...PRODUCT_ORDER.map((k) => PRODUCTS[k].name), "All three products"].map((o) => <option key={o}>{o}</option>)}
+                  {[...PRODUCT_ORDER.map((k) => PRODUCTS[k].name), ...(f.product && !PRODUCT_ORDER.some((k) => PRODUCTS[k].name === f.product) && f.product !== "All three products" ? [f.product] : []), "All three products"].map((o) => <option key={o}>{o}</option>)}
                 </select>
               </label>
 
@@ -4711,6 +4755,7 @@ export default function App({ user }) {
       {IS_MARKETING_BUILD && route === "product-delivery" && <ProductPage productKey="delivery" go={go} onContact={openContact} />}
       {IS_MARKETING_BUILD && route === "product-workforce" && <ProductPage productKey="workforce" go={go} onContact={openContact} />}
       {IS_MARKETING_BUILD && route === "product-requirements" && <ProductPage productKey="requirements" go={go} onContact={openContact} />}
+      {IS_MARKETING_BUILD && route === "product-doc" && <ProductPage productKey="doc" go={go} onContact={openContact} />}
       {route === "assets" && <AssetsPage tier={tier.assets} setTier={setT("assets")} stage={assetStage} setStage={setAssetStage} />}
       {route === "contracts" && <ContractsPage tier={tier.contracts} setTier={setT("contracts")} />}
       {route === "requirements" && <RequirementsPage tier={tier.requirements} setTier={setT("requirements")} />}
