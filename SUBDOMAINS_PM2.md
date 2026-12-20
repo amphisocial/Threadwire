@@ -35,6 +35,28 @@ marketing mode and still resolves products at runtime.
 | delivery     | `tw-delivery`     | 4001 | delivery.threadwire.ai        |
 | workforce    | `tw-workforce`    | 4002 | workforce.threadwire.ai       |
 | requirements | `tw-requirements` | 4003 | requirements.threadwire.ai    |
+| doc          | `tw-doc`          | 4004 | doc.threadwire.ai             |
+| doc (vault)  | `tw-doc-api`      | 8004 | doc.threadwire.ai/api/doc/ (local only) |
+
+### Threadwire Docs (doc.threadwire.ai)
+
+Added alongside the others without changing them. It brings two PM2 processes:
+`tw-doc` serves `apps/doc/dist` on 4004, and `tw-doc-api` (a small Node server,
+`apps/doc/server/doc-api.cjs`, bound to 127.0.0.1:8004) keeps each company's
+document vault in `~/threadwire-doc-data/<org_id>/`. Sign-in reuses the main
+`threadwire-api` session cookie, so there is no second login.
+
+nginx gets its **own new file** (`deploy/nginx-doc.conf`, installed as
+`threadwire-doc`); the existing `threadwire` nginx file is not edited.
+`redeploy-multi.sh` runs `deploy/setup-doc-subdomain.sh` on `all` and `doc`
+deploys. It installs that file once, checks it with `nginx -t` (and removes it
+again if the check fails), reloads nginx, and runs
+`certbot --nginx -d doc.threadwire.ai` once DNS points here. Without a wildcard
+record, add `doc  A  <ec2-ip>` first.
+
+```bash
+bash ~/threadwire-app/redeploy-multi.sh doc          # rebuild + restart only Docs
+```
 
 ---
 

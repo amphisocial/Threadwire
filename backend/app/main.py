@@ -375,6 +375,7 @@ async def me(user: dict = Depends(current_user)):
     pub["product_grants"] = list(user.get("product_grants") or [])
     pub["product_restrictions"] = list(user.get("product_restrictions") or [])
     pub["is_platform_admin"] = user.get("role") == "superadmin"
+    pub["org_id"] = str(user["org_id"]) if user.get("org_id") else None  # lets Threadwire Docs keep each company's vault apart
     return pub
 
 

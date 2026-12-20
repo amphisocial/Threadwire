@@ -11,9 +11,11 @@
     "build:delivery": "npm run build -w @threadwire/delivery",
     "build:workforce": "npm run build -w @threadwire/workforce",
     "build:requirements": "npm run build -w @threadwire/requirements",
+    "build:doc": "npm run build -w @threadwire/doc",
     "dev:home": "npm run dev -w @threadwire/home",
     "dev:delivery": "npm run dev -w @threadwire/delivery",
     "dev:workforce": "npm run dev -w @threadwire/workforce",
-    "dev:requirements": "npm run dev -w @threadwire/requirements"
+    "dev:requirements": "npm run dev -w @threadwire/requirements",
+    "dev:doc": "npm run dev -w @threadwire/doc"
   }
 }
