@@ -26,6 +26,15 @@ jobs:
           ssh -i ~/.ssh/k -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$EC2_USER@$EC2_HOST" 'bash -s' > out.txt 2>&1 <<'REMOTE'
           export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
           export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+          echo "#SEC load"
+          uptime; free -m; swapon --show 2>&1
+          echo "-- busy processes"
+          ps -eo pid,etimes,pcpu,pmem,rss,stat,args --sort=-pcpu | head -12 | cut -c1-200
+          echo "-- deploy processes"
+          ps -eo pid,ppid,etimes,stat,args | grep -E 'redeploy|npm|vite|esbuild|pip|psql|git |pm2' | grep -v grep | cut -c1-200 | head -20
+          echo "-- recent OOM"
+          sudo -n dmesg -T 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -5
+          df -h / | tail -1
           echo "#SEC folders"
           ls -ld ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire /opt/threadwire/apps /opt/threadwire/frontend /var/www/threadwire/dist 2>&1
           for d in ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire; do
