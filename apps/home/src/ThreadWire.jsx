@@ -1298,7 +1298,7 @@ function Home({ go, onContact }) {
           </div>
           <div style={{ display: "flex", gap: 40, flexWrap: "wrap", flex: 1 }}>
             {[
-              { heading: "Products", links: [["Delivery Intelligence", "product-delivery"], ["Workforce Intelligence", "product-workforce"]] },
+              { heading: "Products", links: [["Delivery Intelligence", "product-delivery"]] },
               { heading: "Company", links: [["ROI Calculator", "roi"], ["Case studies", "@case-studies"]] },
               { heading: "Contact", links: [["Get in touch", null]] },
             ].map((col) => (
