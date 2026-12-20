@@ -1,0 +1,117 @@
+# One-off, asked for by Anu on Dec 20: reboot the EC2 server to clear builds
+# stuck since the summer, wait for it to come back, check the services, then
+# deploy main if the server isn't already on it. Changes no site locations.
+# Runs only when this file is pushed to this work branch.
+name: Reboot EC2 and redeploy
+
+on:
+  push:
+    branches: [claude/project-thread-lfff5d]
+    paths: [.github/workflows/reboot-ec2.yml]
+
+permissions:
+  contents: read
+
+env:
+  EC2_USER: ${{ vars.EC2_USER || 'ec2-user' }}
+  DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'threadwire-deploy' }}
+
+jobs:
+  reboot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Reboot and wait for the server
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          set +e
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
+          S="ssh -i $HOME/.ssh/k -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 $EC2_USER@$EC2_HOST"
+          before=$($S 'cat /proc/sys/kernel/random/boot_id')
+          if [ -z "$before" ]; then echo "::error title=no ssh::Could not log in to the server, so nothing was rebooted"; exit 1; fi
+          $S 'sudo -n sh -c "nohup sh -c \"sleep 2; systemctl reboot\" >/dev/null 2>&1 &"' || true
+          echo "::notice title=reboot::Reboot sent at $(date -u +%T) UTC"
+          sleep 30
+          for i in $(seq 1 40); do
+            now=$($S 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null) || now=""
+            if [ -n "$now" ] && [ "$now" != "$before" ]; then
+              echo "::notice title=back::Server back at $(date -u +%T) UTC"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error title=not back::Server not reachable 7 minutes after the reboot"; exit 1
+
+  deploy:
+    needs: reboot
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: deploy-ec2
+      cancel-in-progress: false
+    steps:
+      - name: Check services and deploy main if needed
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          set +e
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
+          S="ssh -i $HOME/.ssh/k -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=30 $EC2_USER@$EC2_HOST"
+          main=$(git ls-remote "$REPO_URL" refs/heads/main | cut -c1-40)
+          sleep 20   # let pm2 resurrect
+          $S "DEPLOY_DIR=$DEPLOY_DIR MAIN=$main REPO_URL=$REPO_URL bash -s" > out.txt 2>&1 <<'REMOTE'
+          export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+          echo "#SEC after reboot"
+          uptime; free -m | sed -n 1,3p
+          for u in nginx threadwire-api postgresql; do echo "$u: $(systemctl is-active $u)"; done
+          pm2 jlist 2>/dev/null | python3 -c 'import json,sys
+          for p in json.load(sys.stdin): print(p["name"], p["pm2_env"]["status"])' || echo "pm2 list failed"
+          echo "old stuck builds left: $(pgrep -fc 'vite build')"
+          SRC="$HOME/$DEPLOY_DIR"
+          have=$(git -C "$SRC" rev-parse HEAD 2>/dev/null)
+          built=$(stat -c %Y /opt/threadwire/apps/home/dist/index.html)
+          booted=$(date -d "$(uptime -s)" +%s)
+          echo "main $MAIN, server copy $have"
+          if [ "$have" = "$MAIN" ] && [ "$built" -gt "$booted" ]; then
+            echo "Main already deployed after the reboot; no redeploy needed."
+          else
+            echo "#SEC deploy"
+            set -eo pipefail
+            cd "$SRC"
+            git fetch -q origin main
+            git checkout -q -B main origin/main
+            git reset -q --hard origin/main
+            echo "Deploying $(git log -1 --oneline)"
+            bash ./redeploy-multi.sh all 2>&1 | tail -25
+          fi
+          echo "#SEC checks"
+          for p in 4000 4001 4002 4003; do echo "port $p: $(curl -s --max-time 5 localhost:$p/ | grep -o '<title>[^<]*' | head -1)"; done
+          echo "callaway local: $(curl -s --max-time 5 localhost:4000/salesdemo/callaway/ | grep -o '<title>[^<]*' | head -1)"
+          echo "api: $(curl -s --max-time 5 localhost:8000/api/health)"
+          free -m | sed -n 2,3p
+          REMOTE
+          rc=$?
+          echo "remote exit: $rc" >> out.txt
+          {
+            echo "#SEC public"
+            for u in https://threadwire.ai/ https://threadwire.ai/salesdemo/callaway/ https://delivery.threadwire.ai/; do
+              echo "$u $(curl -s -o /tmp/p -w '%{http_code}' --max-time 20 "$u") $(grep -o '<title>[^<]*' /tmp/p | head -1)"
+            done
+          } >> out.txt 2>&1
+          rm -f ~/.ssh/k
+          cat out.txt
+          python3 - <<'PY'
+          import re
+          for p in re.split(r'^#SEC ', open("out.txt").read(), flags=re.M):
+              p = p.strip()
+              if not p: continue
+              t, _, b = p.partition("\n")
+              print("::notice title=%s::%s" % (t.strip()[:40], (b or t)[-3500:].replace("%","%25").replace("\r","").replace("\n","%0A")))
+          PY
+          exit $rc

@@ -5,6 +5,7 @@ name: Diagnose EC2 (read-only)
 on:
   push:
     branches: [claude/project-thread-lfff5d]
+    paths-ignore: [.github/workflows/reboot-ec2.yml]
 
 permissions:
   contents: read
