@@ -15,6 +15,9 @@ import linePoster from "./marketing/media/line-poster.jpg";
 import storyWebm from "./marketing/media/story.webm";
 import storyMp4 from "./marketing/media/story.mp4";
 import storyPoster from "./marketing/media/story-poster.jpg";
+import warehouseWebm from "./marketing/media/warehouse.webm";
+import warehouseMp4 from "./marketing/media/warehouse.mp4";
+import warehousePoster from "./marketing/media/warehouse-poster.jpg";
 import {
   LineChart, Line, XAxis, YAxis, ReferenceLine, ResponsiveContainer, Tooltip,
   AreaChart, Area, BarChart, Bar, CartesianGrid,
@@ -1558,7 +1561,7 @@ const PRODUCT_CONTENT = {
 
 // Product pages that open on a background video
 const PRODUCT_VIDEO = {
-  delivery: { webm: heroWebm, mp4: heroMp4, poster: heroPoster },
+  delivery: { webm: warehouseWebm, mp4: warehouseMp4, poster: warehousePoster },
 };
 
 const PRODUCT_VIDEO_CSS = `
