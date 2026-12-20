@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "api": "DOC_STORE=files node server/doc-api.cjs",
-    "test": "node server/selftest.mjs && node server/apitest.mjs"
+    "test": "node server/selftest.mjs && node server/apitest.mjs && node server/roundtrip.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.383.0",

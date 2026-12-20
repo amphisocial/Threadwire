@@ -54,7 +54,20 @@ function ThreadCanvas() {
 }
 
 export default function Home() {
-  const { state, user, open, go, newDocument, vault } = useApp();
+  const { state, user, open, go, newDocument, vault, say } = useApp();
+  const [loading, setLoading] = useState(false);
+  const canLoadSample = vault.mode === "server" && vault.loadSample && user.role === "admin" && Object.keys(state.objects).length === 0;
+  const loadSample = async () => {
+    setLoading(true);
+    try {
+      const n = await vault.loadSample();
+      say(`Added ${n} example records.`);
+    } catch (e) {
+      say(e.message || "That didn't work.", true);
+    } finally {
+      setLoading(false);
+    }
+  };
   const [over, setOver] = useState(false);
   const objs = Object.values(state.objects).filter((o) => !o.deleted);
   const docs = objs.filter((o) => o.type === "document" && !o.isTemplate);
@@ -89,6 +102,17 @@ export default function Home() {
       </div>
 
       {over && <div className="banner teal" style={{ marginBottom: 16 }}><Upload size={16} /> Drop to add these files.</div>}
+
+      {canLoadSample && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Want something to show?</h3>
+          <p className="small mute">
+            This adds example documents, customers, projects and suppliers from a made-up fabrication shop, with four example people and the standard classes and workflows.
+            It only works while the vault is empty, and the example people can't sign in.
+          </p>
+          <button className="btn" onClick={loadSample} disabled={loading}>{loading ? "Adding sample documents..." : "Load sample documents"}</button>
+        </div>
+      )}
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="card"><div className="mute small">Documents</div><div className="stat">{docs.length}</div></div>
