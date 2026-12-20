@@ -1556,15 +1556,50 @@ const PRODUCT_CONTENT = {
   },
 };
 
+// Product pages that open on a background video
+const PRODUCT_VIDEO = {
+  delivery: { webm: heroWebm, mp4: heroMp4, poster: heroPoster },
+};
+
+const PRODUCT_VIDEO_CSS = `
+  .tw-pvhero{position:relative;overflow:hidden;isolation:isolate;background:#05070A}
+  .tw-pvhero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;filter:saturate(.75) contrast(1.05) brightness(.55)}
+  .tw-pvhero-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(90deg,rgba(5,7,10,.94) 0%,rgba(5,7,10,.72) 46%,rgba(5,7,10,.25) 100%),linear-gradient(to top,rgba(5,7,10,.9),rgba(5,7,10,0) 40%)}
+  .tw-pvhero-pause{all:unset;cursor:pointer;position:absolute;right:22px;bottom:22px;width:34px;height:34px;display:grid;place-items:center;
+    border:1px solid rgba(255,255,255,.22);border-radius:50%;color:#EEF2F6;background:rgba(5,7,10,.35)}
+  .tw-pvhero-pause:focus-visible{outline:2px solid var(--thread);outline-offset:2px}
+`;
+
 function ProductPage({ productKey, go, onContact }) {
   const p = PRODUCTS[productKey];
   const c = PRODUCT_CONTENT[productKey];
   const Icon = p.icon;
+  const video = PRODUCT_VIDEO[productKey];
+  const [videoPaused, setVideoPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    setReducedMotion(!!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
   return (
     <div>
       {/* HERO */}
-      <div className="tf-grid-bg tf-fade" style={{ borderBottom: "1px solid var(--line)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 22px 44px" }}>
+      <div className={video ? "tw-pvhero" : "tf-grid-bg tf-fade"} style={{ borderBottom: "1px solid var(--line)" }}>
+        {video && (
+          <>
+            <style>{PRODUCT_VIDEO_CSS}</style>
+            <LoopVideo webm={video.webm} mp4={video.mp4} poster={video.poster} className="tw-pvhero-video" rate={0.85} paused={videoPaused} />
+            <div className="tw-pvhero-shade" aria-hidden="true" />
+            {!reducedMotion && (
+              <button className="tw-pvhero-pause" onClick={() => setVideoPaused((v) => !v)} aria-label={videoPaused ? "Play the background video" : "Pause the background video"}>
+                {videoPaused
+                  ? <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor" /></svg>
+                  : <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z" fill="currentColor" /></svg>}
+              </button>
+            )}
+          </>
+        )}
+        <div style={{ maxWidth: 1180, margin: "0 auto", padding: video ? "112px 22px 96px" : "56px 22px 44px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
             <div style={{ width: 44, height: 44, borderRadius: 12, background: "var(--panel)", border: `1px solid ${p.tone}`, display: "grid", placeItems: "center" }}>
               <Icon size={22} color={p.tone} />
