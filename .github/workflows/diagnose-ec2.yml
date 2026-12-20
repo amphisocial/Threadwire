@@ -1,0 +1,64 @@
+# Read-only check of the EC2 server: what serves threadwire.ai and where the
+# builds are. Changes nothing on the server. Runs on pushes to this branch only.
+name: Diagnose EC2 (read-only)
+
+on:
+  push:
+    branches: [claude/project-thread-lfff5d]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the server
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_USER: ${{ vars.EC2_USER || 'ec2-user' }}
+        run: |
+          set +e
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
+          ssh -i ~/.ssh/k -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$EC2_USER@$EC2_HOST" 'bash -s' > out.txt 2>&1 <<'REMOTE'
+          export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+          echo "#SEC folders"
+          ls -ld ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire /opt/threadwire/apps /opt/threadwire/frontend /var/www/threadwire/dist 2>&1
+          for d in ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire; do
+            [ -d "$d/.git" ] && echo "git $d: $(git -C "$d" log -1 --format='%h %ci %s')"
+          done
+          echo "#SEC builds"
+          ls -l --time-style='+%F %T' /opt/threadwire/apps/*/dist/index.html /opt/threadwire/frontend/dist/index.html /var/www/threadwire/dist/index.html 2>&1
+          grep -o '<title>[^<]*' /opt/threadwire/apps/home/dist/index.html /var/www/threadwire/dist/index.html /opt/threadwire/frontend/dist/index.html 2>&1
+          echo "#SEC pm2"
+          pm2 jlist 2>/dev/null | python3 -c 'import json,sys
+          for p in json.load(sys.stdin):
+              e=p.get("pm2_env",{}); print(p.get("name"), e.get("status"), e.get("pm_cwd"), e.get("pm_exec_path"), " ".join(map(str,e.get("args") or [])), "restarts", e.get("restart_time"))' 2>&1 || echo "pm2 not found for this user"
+          echo "#SEC nginx"
+          sudo -n nginx -T 2>/dev/null | grep -E '# configuration file|server_name|listen 443|root |proxy_pass|try_files' | grep -v '^\s*#[^ ]' | head -60
+          echo "#SEC local"
+          for p in 4000 4001 4002 4003; do echo "port $p: $(curl -s --max-time 5 localhost:$p/ | grep -o '<title>[^<]*' | head -1)"; done
+          echo "apex via nginx: $(curl -sk --max-time 5 -H 'Host: threadwire.ai' https://127.0.0.1/ | grep -o '<title>[^<]*' | head -1)"
+          echo "apex index ref: $(curl -sk --max-time 5 -H 'Host: threadwire.ai' https://127.0.0.1/ | grep -o 'assets/index-[^"]*' | head -2 | tr '\n' ' ')"
+          echo "home dist ref: $(grep -o 'assets/index-[^"]*' /opt/threadwire/apps/home/dist/index.html | head -2 | tr '\n' ' ')"
+          echo "api health: $(curl -s --max-time 5 localhost:8000/api/health)"
+          REMOTE
+          echo "ssh exit: $?" >> out.txt
+          rm -f ~/.ssh/k
+          cat out.txt
+          # Turn each section into an annotation so it can be read without the log.
+          python3 - <<'PY'
+          import re
+          txt = open("out.txt").read()
+          parts = re.split(r'^#SEC ', txt, flags=re.M)
+          for p in parts:
+              p = p.strip()
+              if not p: continue
+              title, _, body = p.partition("\n")
+              msg = (body or title)[:3500].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::notice title={title.strip()[:40] or 'out'}::{msg}")
+          PY
