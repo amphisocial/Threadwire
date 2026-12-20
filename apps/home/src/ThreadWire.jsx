@@ -1067,12 +1067,12 @@ function Home({ go, onContact }) {
       {/* HERO */}
       <div className="tf-grid-bg tf-fade" style={{ borderBottom: "1px solid var(--line)" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "70px 22px 54px" }}>
-          <div className="tf-eyebrow" style={{ marginBottom: 18 }}>For manufacturers with fewer than 100 people</div>
+          <div className="tf-eyebrow" style={{ marginBottom: 18 }}>AI-accelerated apps for small companies under 100 people</div>
           <h1 className="tf-disp" style={{ fontSize: "clamp(30px,4.8vw,56px)", fontWeight: 800, maxWidth: 960, margin: 0, lineHeight: 1.08 }}>
-            See what's stuck on the floor, what ships this week, what you'll invoice, and how every part was built.
+            Blockers surfaced. Owners assigned. Customers updated.
           </h1>
           <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 30px" }}>
-            Threadwire is six apps for small manufacturers: Delivery, Blockers, Forecast, Digital Thread, Work Instructions and Ask-AI. Buy the ones you need. They all run on your work orders, parts and sales orders, pulled in the first week from the systems and spreadsheets you already use. You don't need an IT or data team.
+            When a part is late, a check fails or a permit is still pending, Threadwire raises the blocker, puts a name on it, moves the promise date and tells the customer. It's built for machine shops, repair shops, installers and print shops that run on QuickBooks and spreadsheets, not an ERP. You don't need an IT team, and it's live in weeks.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={() => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); }}>
@@ -1088,57 +1088,57 @@ function Home({ go, onContact }) {
         <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The apps</div>
         <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Six apps. Start with the one that costs you the most.</h2>
         <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 26px", maxWidth: 720 }}>
-          Each app is priced on its own. Start with one and add others later. They all share the same work orders, parts, sales orders and revisions, so nothing gets entered twice.
+          Each app is priced on its own. Start with one and add others later. They all share the same jobs, parts, customers and crews, so nothing gets entered twice.
         </p>
 
         <div className="tf-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginBottom: 20 }}>
           {[
             {
               key: "dl", icon: Truck, tone: "var(--amber)", name: "Delivery",
-              tag: "Orders & ship dates",
-              line: "Which orders will ship late, and why.",
-              points: ["Every open order on one calendar", "The promise date, and the date it will really ship", "Orders past their promise date flagged for someone to confirm"],
-              q: "Which orders won't make their date this month?",
+              tag: "Jobs & promise dates",
+              line: "Which jobs will be late, and why, before the customer calls.",
+              points: ["Every open job on one calendar", "The date you promised, and the date it will really be ready", "Jobs past their promise date flagged for someone to confirm"],
+              q: "Which jobs won't make their date this week?",
               route: "product-delivery", cta: "See Delivery",
             },
             {
               key: "bl", icon: AlertTriangle, tone: "var(--red)", name: "Blockers",
               tag: "What's stopping a job",
-              line: "Every missing part, failed check or open question that's holding up a job, with a name on it.",
-              points: ["Each blocker tied to its work order and sales order", "One owner per blocker, not a group email", "Closed blockers stay on record for the next job"],
-              q: "What's stopping job 4471, and who's on it?",
+              line: "The late part, the failed check, the pending permit: every problem holding up a job, with a name on it.",
+              points: ["Each blocker tied to its job and its customer", "One owner per blocker, not a group text", "Closed blockers stay on record for the next job"],
+              q: "What's holding up job #1042, and who's on it?",
               route: "product-delivery", cta: "See Blockers",
             },
             {
               key: "fc", icon: DollarSign, tone: "var(--thread)", name: "Forecast",
-              tag: "Cash you can invoice",
-              line: "What you'll invoice this month, and what's at risk if a job slips.",
-              points: ["Shipments you can count on, and the ones at risk", "The cash that moves when a ship date moves", "Built from your open orders, not a separate spreadsheet"],
-              q: "How much can we invoice by month end?",
+              tag: "Cash you can bill",
+              line: "What you'll bill this month, and what's at risk if a job slips.",
+              points: ["Jobs you can count on, and the ones at risk", "The cash that moves when a promise date moves", "Built from your open jobs, not a separate spreadsheet"],
+              q: "How much can we bill by month end?",
               route: "product-delivery", cta: "See Forecast",
             },
             {
               key: "dt", icon: GitBranch, tone: "var(--blue)", name: "Digital Thread",
-              tag: "Part history",
-              line: "Everything about a part in one place, from the order to the certificate.",
-              points: ["Work orders, BOMs, revisions and purchase orders, linked", "Which orders a change to a part will touch", "Certificates and inspection records attached to the part"],
-              q: "Which open orders use revision C of this bracket?",
+              tag: "Job history",
+              line: "Everything about a job in one place: parts, purchase orders, changes and sign-offs.",
+              points: ["Parts, purchase orders and changes linked to each job", "Which jobs a late delivery or a part change will touch", "Inspection records and sign-offs where you can find them"],
+              q: "Which open jobs are waiting on the shingle delivery?",
               route: "product-delivery", cta: "See Digital Thread",
             },
             {
               key: "wi", icon: ScrollText, tone: "var(--amber)", name: "Work Instructions",
-              tag: "On the floor",
-              line: "The right steps for the part and revision on the machine today.",
-              points: ["Instructions tied to the part and its current revision", "Each operator run recorded against the work order", "A failed check on the floor becomes a blocker"],
-              q: "Which instructions changed with the last revision?",
+              tag: "On the floor or on site",
+              line: "The right steps for the job in front of the crew today.",
+              points: ["Step-by-step instructions for each kind of job", "Kept to the current version, so nobody works from an old sheet", "A failed check becomes a blocker on the job"],
+              q: "Which steps changed since the last time we did this job?",
               cta: "Ask about Work Instructions",
             },
             {
               key: "ai", icon: Sparkles, tone: "var(--thread)", name: "Ask-AI",
               tag: "Plain-English answers",
-              line: "Ask about your shop the way you'd ask your ops lead.",
-              points: ["Answers come from your orders, parts and blockers", "Each answer points to the record behind it", "What-if questions, like moving an order two weeks"],
-              q: "If we push this order two weeks, what else moves?",
+              line: "Ask about your business the way you'd ask your best foreman.",
+              points: ["Answers come from your jobs, parts and blockers", "Each answer points to the record behind it", "What-if questions, like moving a job two weeks"],
+              q: "If we push this job two weeks, what else moves?",
               scroll: "ask-ai", cta: "See Ask-AI",
             },
           ].map((p) => (
@@ -1184,7 +1184,7 @@ function Home({ go, onContact }) {
               </div>
               <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Ask what happens if a job moves</h2>
               <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
-                Ask-AI works inside every app. It reads the same orders, blockers, parts and revisions you see, so its answers use your numbers instead of general advice. Ask a what-if and it tells you what changes and what it costs.
+                Ask-AI works inside every app. It reads the same jobs, blockers, parts and customers you see, so its answers use your numbers instead of general advice. Ask a what-if and it gives you options, what each one changes and what it costs.
               </p>
               <p className="tf-mono" style={{ color: "var(--faint)", fontSize: 11.5, lineHeight: 1.55, margin: 0 }}>
                 Every answer points to the order, blocker, person or requirement behind it.
@@ -1192,9 +1192,9 @@ function Home({ go, onContact }) {
             </div>
             <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
               {[
-                "A part failed inspection on this job. Which orders slip, and how much cash moves?",
-                "If we push this order two weeks, how much invoicing moves, and which other orders change?",
-                "If I hand this blocker to someone else, does the ship date still hold?",
+                "The torque check failed on work order #2217. What are my options, and which one ships on time?",
+                "The permit on install #64 is still pending. Where should the crew go tomorrow?",
+                "If we push this job two weeks, how much billing moves, and which customers need to hear?",
               ].map((ex) => (
                 <div key={ex} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "11px 13px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
                   <Sparkles size={14} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
@@ -1210,7 +1210,7 @@ function Home({ go, onContact }) {
           <Boxes size={18} color="var(--amber)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Buy one app, or several</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, orders and parts, so a late part, a failed check and the cash behind them all show up against the same order.</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, jobs and parts, so a late part, a failed check and the cash behind them all show up against the same job.</div>
           </div>
           <button className="tf-btn" onClick={onContact} style={{ flexShrink: 0 }}>Ask about pricing <ArrowRight size={15} /></button>
         </div>
@@ -1218,12 +1218,12 @@ function Home({ go, onContact }) {
 
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 22px 0" }}>
 
-        {/* ERP OVERLAY BANNER */}
+        {/* WORKS WITH WHAT YOU HAVE */}
         <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderColor: "var(--line2)", background: "linear-gradient(90deg,rgba(72,214,200,.06),rgba(255,138,61,.04))" }}>
           <Plug size={18} color="var(--thread)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Keeps the systems you already have</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>No new ERP and no migration. Threadwire reads your orders, parts and work orders from what you run today, including the spreadsheet that lives on one person's laptop, and has the picture of your shop filled in during the first week.</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Works with what you have, even if that's a spreadsheet</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>You don't need an ERP. Most small companies run on QuickBooks, a scheduling spreadsheet and a whiteboard. Threadwire reads what you have, keeps your jobs, parts and customers in its own store, and is set up in the first week. If you do run a shop system, it reads that too.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"].map((n) => (
@@ -1237,7 +1237,7 @@ function Home({ go, onContact }) {
           <div className="tf-eyebrow" style={{ marginBottom: 10 }}>Pricing</div>
           <h2 className="tf-disp" style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Priced per app</h2>
           <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 24px", maxWidth: 680 }}>
-            Each app has its own price, so you pay for the problems you have. Tell us what's going wrong in your shop and we'll say which app to start with.
+            Each app has its own price, so you pay for the problems you have. Tell us what's going wrong in your business and we'll say which app to start with.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={onContact}>Ask about pricing <ArrowRight size={14} /></button>
@@ -1250,22 +1250,22 @@ function Home({ go, onContact }) {
       {/* THE GAP + THE LOOP */}
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 22px 0" }}>
         <div className="tf-eyebrow" style={{ marginBottom: 8 }}>Why not another dashboard</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 10px", maxWidth: 820 }}>A report tells you an order is late. Threadwire tells you why, and puts a name on the fix.</h2>
+        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 10px", maxWidth: 820 }}>A report tells you a job is late. Threadwire tells you why, puts a name on the fix and tells the customer.</h2>
         <p style={{ color: "var(--muted)", fontSize: 15, lineHeight: 1.65, margin: "0 0 8px", maxWidth: 760 }}>
-          Most small shops run on an ERP or QuickBooks, a few spreadsheets, and one person who knows where every job stands. When that person is out, nobody can say what's about to slip. Threadwire keeps that picture current for everyone and turns each problem into a task with an owner.
+          Most small companies run on QuickBooks, a few spreadsheets, group texts and one person who knows where every job stands. When that person is out, nobody can say what's about to slip, and the customer finds out last. Threadwire keeps that picture current for everyone and turns each problem into a task with an owner.
         </p>
         <p style={{ color: "var(--faint)", fontSize: 14, lineHeight: 1.6, margin: "0 0 26px", maxWidth: 760 }}>
-          For example, when a part fails a check on the floor, Threadwire raises a blocker on the work order and <b style={{ color: "var(--amber)" }}>moves the delivery date</b>, so the person talking to the customer knows before the customer has to ask.
+          For example, when a brake part is delayed by the supplier, Threadwire raises a blocker on the job, <b style={{ color: "var(--amber)" }}>moves the promise date and tells the customer</b> the car will be ready Thursday, and someone on the team owns the recovery.
         </p>
 
         <div className="tf-panel" style={{ padding: "20px 22px", marginBottom: 6, display: "flex", gap: 10, alignItems: "stretch", flexWrap: "wrap" }}>
           {[
-            { n: "Connect", d: "Read orders, parts and work orders from your systems" },
-            { n: "Link", d: "Tie each order to its parts, jobs and problems" },
-            { n: "Warn", d: "Flag orders likely to ship late, and the cash behind them" },
-            { n: "Suggest", d: "Say what to fix first", hot: true },
+            { n: "Connect", d: "Read jobs, parts and customers from QuickBooks, spreadsheets or your shop system" },
+            { n: "Link", d: "Tie each job to its parts, crew and problems" },
+            { n: "Warn", d: "Flag jobs likely to run late, and the cash behind them" },
+            { n: "Suggest", d: "Offer options, like moving the crew to the next ready site", hot: true },
             { n: "Assign", d: "Put a name on each fix and track it", hot: true },
-            { n: "Improve", d: "Adjust the rules as you learn what works" },
+            { n: "Update", d: "Tell the customer the new date" },
           ].map((s, i, arr) => (
             <React.Fragment key={s.n}>
               <div style={{ flex: "1 1 150px", minWidth: 140 }}>
@@ -1293,7 +1293,7 @@ function Home({ go, onContact }) {
               <span className="tf-disp" style={{ fontWeight: 800, fontSize: 17 }}>{BRAND}</span>
             </div>
             <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", lineHeight: 1.6 }}>
-              Orders, blockers, cash and part history<br />for shops under 100 people.
+              One thread.<br />Every shop floor.
             </div>
           </div>
           <div style={{ display: "flex", gap: 40, flexWrap: "wrap", flex: 1 }}>
@@ -1335,32 +1335,32 @@ function Home({ go, onContact }) {
 const PRODUCT_CONTENT = {
   delivery: {
     eyebrow: "Product · Delivery Intelligence",
-    hero: "Protect every delivery commitment — and the revenue behind it.",
-    sub: "Delivery Intelligence overlays your ERP, MES and project data to show what's at risk of missing its promise date, why, what it costs, and who owns the recovery. It includes the Digital Thread — the connected view of orders, work orders, BOMs, ECOs and POs behind every commitment.",
+    hero: "Know which jobs will be late, and tell the customer before they call.",
+    sub: "Delivery puts every open job on one calendar by the date you promised, shows which ones are at risk, why, what it costs, and who owns the fix. It works from QuickBooks, spreadsheets or your shop system, and you don't need an ERP.",
     why: {
-      problem: "Your ERP records the order. Nothing owns the delivery.",
-      body: "Threadwire overlays the systems you already run — ERP, MES, PLM, project plans — and turns their data into decisions. Systems of record tell you what was promised and dashboards tell you what already slipped; between those two, execution risk lives in spreadsheets, status calls and someone's memory. Threadwire threads it end to end — order to part to work order to blocker to owner — using AI to predict risk, explain business impact, and recommend action before commitments slip.",
+      problem: "The job is promised. Nobody owns getting it out the door.",
+      body: "In most small companies, the promise date lives in QuickBooks or an email, and what's holding the job up lives in a spreadsheet, a group text or one person's head. The customer often hears about a delay last. Threadwire ties each job to its parts, its blockers and an owner, and uses AI to flag the jobs at risk, say what a delay costs and suggest what to do next.",
       points: [
-        ["Blocker-aware delivery calendar", "Every sales order on a calendar by promise date; orders with an open blocker show the revenue at risk."],
-        ["Committed vs at-risk revenue, live", "See committed and blocked value by site and quarter, recalculated as blockers and revised dates change."],
-        ["Digital Thread behind every order", "Trace an at-risk order down through its work orders, BOM, ECOs and POs to find the real constraint."],
-        ["Ownership, not just insight", "Every blocker has an owner, an action and a revised date — recovery is tracked, not assumed."],
+        ["One calendar of promise dates", "Every open job on a calendar by the date you promised. Jobs with an open blocker show the money at risk."],
+        ["Money you can count on, and money at risk", "See what you can bill and what is held up, updated as blockers close and dates move."],
+        ["The history behind every job", "Follow a late job to the part, purchase order or check that is holding it up."],
+        ["A name on every fix", "Every blocker has an owner, a next step and a new date, so nothing waits on a status call."],
       ],
     },
     assistant: {
       name: "Thread — for Delivery",
-      body: "The page-aware assistant reasons over your actual orders, blockers and promise dates — never a generic chatbot. Ask a what-if and it makes the trade-off explicit, citing the exact orders and revenue behind the answer.",
+      body: "Ask-AI reads your actual jobs, blockers and promise dates, so its answers use your numbers. Ask a what-if and it lays out the options, pointing to the jobs and money behind each one.",
       examples: [
-        "What won't ship this quarter, and what's the cash impact?",
+        "Which jobs won't make their date this month, and how much money is that?",
         "Push SO-4471 two weeks — what revenue moves and which commitments are affected?",
         "Reassign this blocker — who owns recovery, and does the plan still hold?",
       ],
     },
     workflows: [
-      ["Revenue-at-risk triage", "Continuously ranks open blockers by revenue exposure and age, so the team works the most expensive problems first."],
-      ["Root-cause tracing", "Walks the Digital Thread from a late order to the constraining work order, part or PO and names the likely cause."],
-      ["Recovery drafting", "Proposes a recovery action and owner for each blocker, with a revised date, for a human to approve or adjust."],
-      ["Forecast reconciliation", "Rebuilds the blocker-aware revenue forecast as dates shift, flagging quarters that just fell out of commit."],
+      ["Worst problems first", "Ranks open blockers by the money at risk and how long they have been open, so the team works the most expensive ones first."],
+      ["Why it's late", "Follows a late job to the part, purchase order or check that is holding it up and names the likely cause."],
+      ["A plan to fix it", "Suggests a next step, an owner and a new date for each blocker, for someone on the team to approve or change."],
+      ["Cash forecast that keeps up", "Updates what you expect to bill as dates move, and flags the month that just came up short."],
     ],
     pricing: "tiers",
   },
