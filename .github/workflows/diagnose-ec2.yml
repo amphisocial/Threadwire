@@ -35,6 +35,11 @@ jobs:
           echo "-- recent OOM"
           sudo -n dmesg -T 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -5
           df -h / | tail -1
+          echo "-- swap held by old builds"
+          for p in $(pgrep -f 'vite build'); do echo "$p $(grep -E 'State|VmRSS|VmSwap' /proc/$p/status 2>/dev/null | tr -s ' \t' ' ' | tr '\n' ' ')"; done
+          echo "-- start at boot"
+          for u in pm2-ec2-user nginx threadwire-api postgresql; do echo "$u: $(systemctl is-enabled $u 2>&1) $(systemctl is-active $u 2>&1)"; done
+          ls ~/.pm2/dump.pm2 2>&1
           echo "#SEC folders"
           ls -ld ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire /opt/threadwire/apps /opt/threadwire/frontend /var/www/threadwire/dist 2>&1
           for d in ~/threadwire-deploy ~/threadwire-git ~/threadwire-app /opt/threadwire; do
