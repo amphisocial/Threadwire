@@ -76,19 +76,27 @@ function send(res, status, body, headers) {
   res.end(body);
 }
 
-function serveFile(res, filePath, fallback) {
+function serveFile(res, filePath, fallback, extra) {
   fs.readFile(filePath, (err, data) => {
     if (err) {
-      if (fallback) return serveFile(res, path.join(root, "index.html"), null);
-      return send(res, 404, "Not found");
+      if (fallback) return serveFile(res, path.join(root, "index.html"), null, extra);
+      return send(res, 404, "Not found", extra);
     }
     const ext = path.extname(filePath).toLowerCase();
     const type = TYPES[ext] || "application/octet-stream";
     // hashed Vite assets are immutable; never cache index.html
     const cache = ext === ".html" ? "no-cache" : "public, max-age=31536000, immutable";
-    send(res, 200, data, { "Content-Type": type, "Cache-Control": cache });
+    send(res, 200, data, { "Content-Type": type, "Cache-Control": cache, ...(extra || {}) });
   });
 }
+
+// Private sales demos (/salesdemo/...) are shared by direct link only:
+// tell search engines not to index them, on top of each page's robots tag.
+const PRIVATE_PREFIX = "/salesdemo";
+const privateHeaders = (urlPath) =>
+  urlPath === PRIVATE_PREFIX || urlPath.startsWith(PRIVATE_PREFIX + "/")
+    ? { "X-Robots-Tag": "noindex, nofollow, noarchive" }
+    : null;
 
 const server = http.createServer((req, res) => {
   try {
@@ -104,7 +112,7 @@ const server = http.createServer((req, res) => {
       // If the path has no file extension and isn't a real file, fall back to
       // index.html so client-side routes (e.g. /case-studies) resolve.
       const spaFallback = !path.extname(filePath);
-      serveFile(res, filePath, spaFallback);
+      serveFile(res, filePath, spaFallback, privateHeaders(urlPath));
     });
   } catch (e) {
     send(res, 500, "Server error");
