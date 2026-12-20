@@ -69,6 +69,8 @@ const PRODUCTS = {
   },
 };
 const PRODUCT_ORDER = ["workforce", "delivery", "requirements"];
+/* Products linked from the marketing site. Requirements is not advertised there. */
+const MARKETING_PRODUCT_ORDER = ["delivery", "workforce"];
 
 /* Which product owns a given signed-in app route (for gating). */
 function productForRoute(route) {
@@ -407,7 +409,7 @@ function ProductsMenu({ go, route }) {
       </span>
       {open && (
         <div style={{ position: "absolute", top: "calc(100% + 10px)", left: -10, width: 320, background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 14, boxShadow: "0 16px 44px rgba(21,34,45,.14)", padding: 8, zIndex: 60 }}>
-          {PRODUCT_ORDER.map((k) => {
+          {MARKETING_PRODUCT_ORDER.map((k) => {
             const p = PRODUCTS[k];
             return (
               <div key={k} onClick={() => { setOpen(false); go(p.marketingRoute); }}
@@ -593,7 +595,7 @@ function TopNav({ route, go, tier, onContact, loggedIn, user, productCtx }) {
             {tier === "paid" ? "● Connected" : "○ Sample data"}
           </span>
           {!loggedIn && (IS_MARKETING_BUILD
-            ? <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={onContact}>Request a diagnostic</button>
+            ? <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={onContact}>Talk to us</button>
             : <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={() => { window.location.href = "/?signup=1"; }}>Log in / Sign up</button>
           )}
         </div>
@@ -1067,53 +1069,77 @@ function Home({ go, onContact }) {
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "70px 22px 54px" }}>
           <div className="tf-eyebrow" style={{ marginBottom: 18 }}>For manufacturers with fewer than 100 people</div>
           <h1 className="tf-disp" style={{ fontSize: "clamp(30px,4.8vw,56px)", fontWeight: 800, maxWidth: 960, margin: 0, lineHeight: 1.08 }}>
-            Know which orders will ship late, and why, before your customer calls.
+            See what's stuck on the floor, what ships this week, what you'll invoice, and how every part was built.
           </h1>
           <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 30px" }}>
-            Threadwire pulls your open orders, parts and work orders from the systems and spreadsheets you already run, and shows you what's holding each order up and who's on it. It's built for shops with no IT or data team, and it's running in weeks.
+            Threadwire is six apps for small manufacturers: Delivery, Blockers, Forecast, Digital Thread, Work Instructions and Ask-AI. Buy the ones you need. They all run on your work orders, parts and sales orders, pulled in the first week from the systems and spreadsheets you already use. You don't need an IT or data team.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={() => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); }}>
-              See what it does <ArrowRight size={16} />
+              See the six apps <ArrowRight size={16} />
             </button>
             <button className="tf-btn tf-btn-ghost" onClick={onContact}>Talk to us about your shop</button>
           </div>
         </div>
       </div>
 
-      {/* THREE PRODUCTS */}
+      {/* THE SIX APPS */}
       <div id="products" style={{ maxWidth: 1180, margin: "0 auto", padding: "54px 22px 0" }}>
         <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The apps</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Start with the problem that costs you the most</h2>
+        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Six apps. Start with the one that costs you the most.</h2>
         <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 26px", maxWidth: 720 }}>
-          Each app is sold on its own. Start with one and add others later. They all work from the same orders, parts and people, so nothing gets entered twice.
+          Each app is priced on its own. Start with one and add others later. They all share the same work orders, parts, sales orders and revisions, so nothing gets entered twice.
         </p>
 
         <div className="tf-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginBottom: 20 }}>
           {[
             {
-              key: "op", icon: Activity, tone: "var(--amber)", name: "Delivery Intelligence",
-              tag: "Late orders & cash",
-              line: "Which orders are going to ship late, what's holding each one up, and how much money moves with it.",
-              points: ["A calendar of every open order and what's blocking it", "Money you can invoice this month, and money at risk", "Why each order is stuck, and who's fixing it"],
-              q: "Which orders won't ship this month, and how much cash is that?",
+              key: "dl", icon: Truck, tone: "var(--amber)", name: "Delivery",
+              tag: "Orders & ship dates",
+              line: "Which orders will ship late, and why.",
+              points: ["Every open order on one calendar", "The promise date, and the date it will really ship", "Orders past their promise date flagged for someone to confirm"],
+              q: "Which orders won't make their date this month?",
               route: "product-delivery", cta: "See Delivery",
             },
             {
-              key: "wf", icon: Users2, tone: "var(--thread)", name: "Workforce Intelligence",
-              tag: "People & capacity",
-              line: "Who's working on which job, and the weeks you'll be short-handed.",
-              points: ["Who's booked on each job, and who has room", "The week a job needs more hands than you have", "Load people and jobs from a spreadsheet or Microsoft Project"],
-              q: "Do we have enough people to get these jobs out?",
-              route: "product-workforce", cta: "See Workforce",
+              key: "bl", icon: AlertTriangle, tone: "var(--red)", name: "Blockers",
+              tag: "What's stopping a job",
+              line: "Every missing part, failed check or open question that's holding up a job, with a name on it.",
+              points: ["Each blocker tied to its work order and sales order", "One owner per blocker, not a group email", "Closed blockers stay on record for the next job"],
+              q: "What's stopping job 4471, and who's on it?",
+              route: "product-delivery", cta: "See Blockers",
             },
             {
-              key: "rq", icon: ClipboardList, tone: "var(--blue)", name: "Requirements Intelligence",
-              tag: "Customer specs & checks",
-              line: "Everything the customer's spec asks for, and what you haven't checked yet.",
-              points: ["AI drafts the requirement list, and you edit it", "Items with no test or inspection yet", "Each item linked to its test, drawing and change"],
-              q: "What in this customer's spec haven't we checked yet?",
-              route: "product-requirements", cta: "See Requirements",
+              key: "fc", icon: DollarSign, tone: "var(--thread)", name: "Forecast",
+              tag: "Cash you can invoice",
+              line: "What you'll invoice this month, and what's at risk if a job slips.",
+              points: ["Shipments you can count on, and the ones at risk", "The cash that moves when a ship date moves", "Built from your open orders, not a separate spreadsheet"],
+              q: "How much can we invoice by month end?",
+              route: "product-delivery", cta: "See Forecast",
+            },
+            {
+              key: "dt", icon: GitBranch, tone: "var(--blue)", name: "Digital Thread",
+              tag: "Part history",
+              line: "Everything about a part in one place, from the order to the certificate.",
+              points: ["Work orders, BOMs, revisions and purchase orders, linked", "Which orders a change to a part will touch", "Certificates and inspection records attached to the part"],
+              q: "Which open orders use revision C of this bracket?",
+              route: "product-delivery", cta: "See Digital Thread",
+            },
+            {
+              key: "wi", icon: ScrollText, tone: "var(--amber)", name: "Work Instructions",
+              tag: "On the floor",
+              line: "The right steps for the part and revision on the machine today.",
+              points: ["Instructions tied to the part and its current revision", "Each operator run recorded against the work order", "A failed check on the floor becomes a blocker"],
+              q: "Which instructions changed with the last revision?",
+              cta: "Ask about Work Instructions",
+            },
+            {
+              key: "ai", icon: Sparkles, tone: "var(--thread)", name: "Ask-AI",
+              tag: "Plain-English answers",
+              line: "Ask about your shop the way you'd ask your ops lead.",
+              points: ["Answers come from your orders, parts and blockers", "Each answer points to the record behind it", "What-if questions, like moving an order two weeks"],
+              q: "If we push this order two weeks, what else moves?",
+              scroll: "ask-ai", cta: "See Ask-AI",
             },
           ].map((p) => (
             <div key={p.key} className="tf-tile" style={{ padding: 22, display: "flex", flexDirection: "column" }}>
@@ -1139,7 +1165,7 @@ function Home({ go, onContact }) {
                 <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 4 }}>Answers</div>
                 <div style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45, fontStyle: "italic" }}>"{p.q}"</div>
               </div>
-              <button className="tf-btn tf-btn-primary tf-tile-arrow" style={{ marginTop: "auto", justifyContent: "center" }} onClick={() => go(p.route)}>
+              <button className="tf-btn tf-btn-primary tf-tile-arrow" style={{ marginTop: "auto", justifyContent: "center" }} onClick={() => { if (p.route) go(p.route); else if (p.scroll) { const el = document.getElementById(p.scroll); el && el.scrollIntoView({ behavior: "smooth" }); } else onContact(); }}>
                 {p.cta} <ArrowRight size={15} />
               </button>
             </div>
@@ -1147,18 +1173,18 @@ function Home({ go, onContact }) {
         </div>
 
         {/* THREAD — THE WHAT-IF ASSISTANT */}
-        <div className="tf-panel" style={{ padding: 0, marginBottom: 20, overflow: "hidden", border: "1px solid var(--line2)" }}>
+        <div id="ask-ai" className="tf-panel" style={{ padding: 0, marginBottom: 20, overflow: "hidden", border: "1px solid var(--line2)" }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(280px,1.05fr)", gap: 0 }}>
             <div style={{ padding: "26px 26px 24px", background: "linear-gradient(135deg,rgba(42,70,196,.06),rgba(62,111,224,.02))" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 12 }}>
                 <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: "1px solid var(--thread)", display: "grid", placeItems: "center", flexShrink: 0 }}>
                   <Sparkles size={20} color="var(--thread)" />
                 </div>
-                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--thread)" }}>Ask in plain English</div>
+                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--thread)" }}>Ask-AI</div>
               </div>
-              <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Ask Thread what happens if a job moves</h2>
+              <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Ask what happens if a job moves</h2>
               <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
-                Thread is the assistant inside every app. It reads the same orders, blockers, people and specs you see, so its answers use your numbers instead of general advice. Ask a what-if and it tells you what changes and what it costs.
+                Ask-AI works inside every app. It reads the same orders, blockers, parts and revisions you see, so its answers use your numbers instead of general advice. Ask a what-if and it tells you what changes and what it costs.
               </p>
               <p className="tf-mono" style={{ color: "var(--faint)", fontSize: 11.5, lineHeight: 1.55, margin: 0 }}>
                 Every answer points to the order, blocker, person or requirement behind it.
@@ -1166,7 +1192,7 @@ function Home({ go, onContact }) {
             </div>
             <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
               {[
-                "Two people are out next week. Which jobs slip, and who has room to cover?",
+                "A part failed inspection on this job. Which orders slip, and how much cash moves?",
                 "If we push this order two weeks, how much invoicing moves, and which other orders change?",
                 "If I hand this blocker to someone else, does the ship date still hold?",
               ].map((ex) => (
@@ -1184,7 +1210,7 @@ function Home({ go, onContact }) {
           <Boxes size={18} color="var(--amber)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Buy one app, or several</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, orders, parts and people, so a late part, a short-handed week and an open inspection all show up against the same order.</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, orders and parts, so a late part, a failed check and the cash behind them all show up against the same order.</div>
           </div>
           <button className="tf-btn" onClick={onContact} style={{ flexShrink: 0 }}>Ask about pricing <ArrowRight size={15} /></button>
         </div>
@@ -1211,23 +1237,11 @@ function Home({ go, onContact }) {
           <div className="tf-eyebrow" style={{ marginBottom: 10 }}>Pricing</div>
           <h2 className="tf-disp" style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Priced per app</h2>
           <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 24px", maxWidth: 680 }}>
-            Each app has its own price. Open an app's page to see what's in it, or tell us what's going wrong in your shop and we'll say where to start.
+            Each app has its own price, so you pay for the problems you have. Tell us what's going wrong in your shop and we'll say which app to start with.
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
-            {PRODUCT_ORDER.map((k) => {
-              const p = PRODUCTS[k];
-              return (
-                <div key={k} className="tf-panel" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: `1px solid ${p.tone}`, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                      <p.icon size={20} color={p.tone} />
-                    </div>
-                    <div style={{ fontWeight: 700, fontSize: 15 }}>{p.name}</div>
-                  </div>
-                  <button className="tf-btn" style={{ justifyContent: "center" }} onClick={() => go(p.marketingRoute)}>See {p.short} pricing <ArrowRight size={14} /></button>
-                </div>
-              );
-            })}
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <button className="tf-btn tf-btn-primary" onClick={onContact}>Ask about pricing <ArrowRight size={14} /></button>
+            <button className="tf-btn" onClick={() => go("product-delivery")}>See Delivery pricing <ArrowRight size={14} /></button>
           </div>
         </div>
 
@@ -1241,7 +1255,7 @@ function Home({ go, onContact }) {
           Most small shops run on an ERP or QuickBooks, a few spreadsheets, and one person who knows where every job stands. When that person is out, nobody can say what's about to slip. Threadwire keeps that picture current for everyone and turns each problem into a task with an owner.
         </p>
         <p style={{ color: "var(--faint)", fontSize: 14, lineHeight: 1.6, margin: "0 0 26px", maxWidth: 760 }}>
-          For example, when an order passes its promise date and still hasn't shipped, Threadwire flags it as a blocker for someone to <b style={{ color: "var(--amber)" }}>confirm and own</b>, before the customer has to ask.
+          For example, when a part fails a check on the floor, Threadwire raises a blocker on the work order and <b style={{ color: "var(--amber)" }}>moves the delivery date</b>, so the person talking to the customer knows before the customer has to ask.
         </p>
 
         <div className="tf-panel" style={{ padding: "20px 22px", marginBottom: 6, display: "flex", gap: 10, alignItems: "stretch", flexWrap: "wrap" }}>
@@ -1279,13 +1293,12 @@ function Home({ go, onContact }) {
               <span className="tf-disp" style={{ fontWeight: 800, fontSize: 17 }}>{BRAND}</span>
             </div>
             <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", lineHeight: 1.6 }}>
-              Know which orders will ship late,<br />and why.<br />
-              Built for shops under 100 people.
+              Orders, blockers, cash and part history<br />for shops under 100 people.
             </div>
           </div>
           <div style={{ display: "flex", gap: 40, flexWrap: "wrap", flex: 1 }}>
             {[
-              { heading: "Products", links: [["Delivery Intelligence", "product-delivery"], ["Workforce Intelligence", "product-workforce"], ["Requirements Intelligence", "product-requirements"]] },
+              { heading: "Products", links: [["Delivery Intelligence", "product-delivery"]] },
               { heading: "Company", links: [["ROI Calculator", "roi"], ["Case studies", "@case-studies"]] },
               { heading: "Contact", links: [["Get in touch", null]] },
             ].map((col) => (
