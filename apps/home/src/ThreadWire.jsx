@@ -1065,55 +1065,55 @@ function Home({ go, onContact }) {
       {/* HERO */}
       <div className="tf-grid-bg tf-fade" style={{ borderBottom: "1px solid var(--line)" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "70px 22px 54px" }}>
-          <div className="tf-eyebrow" style={{ marginBottom: 18 }}>ai-powered operational intelligence for engineering &amp; manufacturing</div>
+          <div className="tf-eyebrow" style={{ marginBottom: 18 }}>For manufacturers with fewer than 100 people</div>
           <h1 className="tf-disp" style={{ fontSize: "clamp(30px,4.8vw,56px)", fontWeight: 800, maxWidth: 960, margin: 0, lineHeight: 1.08 }}>
-            One AI-powered thread connecting what you design, who builds it, and what ships.
+            Know which orders will ship late, and why, before your customer calls.
           </h1>
           <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 30px" }}>
-            Three products, one operational thread — use them together for a connected view, or deploy any one on its own. Every product includes a page-aware AI assistant for contextual What-If analysis.
+            Threadwire pulls your open orders, parts and work orders from the systems and spreadsheets you already run, and shows you what's holding each order up and who's on it. It's built for shops with no IT or data team, and it's running in weeks.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={() => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); }}>
-              Explore the products <ArrowRight size={16} />
+              See what it does <ArrowRight size={16} />
             </button>
-            <button className="tf-btn tf-btn-ghost" onClick={onContact}>Get in touch</button>
+            <button className="tf-btn tf-btn-ghost" onClick={onContact}>Talk to us about your shop</button>
           </div>
         </div>
       </div>
 
       {/* THREE PRODUCTS */}
       <div id="products" style={{ maxWidth: 1180, margin: "0 auto", padding: "54px 22px 0" }}>
-        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The platform</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Three products that share one operational thread</h2>
+        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The apps</div>
+        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Start with the problem that costs you the most</h2>
         <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 26px", maxWidth: 720 }}>
-          Buy the whole platform for one connected view, or license a single product. Open a product page to see why it exists, the AI assistant inside it, and its agentic workflows.
+          Each app is sold on its own. Start with one and add others later. They all work from the same orders, parts and people, so nothing gets entered twice.
         </p>
 
         <div className="tf-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginBottom: 20 }}>
           {[
             {
               key: "op", icon: Activity, tone: "var(--amber)", name: "Delivery Intelligence",
-              tag: "Delivery Risk & Cash",
-              line: "Will it ship — and what does it cost if it doesn't?",
-              points: ["Blocker-aware delivery calendar", "Committed vs at-risk revenue, live", "Root cause and the owner on the hook"],
-              q: "What won't ship this quarter, and what's the cash impact?",
-              route: "product-delivery", cta: "Explore Delivery",
+              tag: "Late orders & cash",
+              line: "Which orders are going to ship late, what's holding each one up, and how much money moves with it.",
+              points: ["A calendar of every open order and what's blocking it", "Money you can invoice this month, and money at risk", "Why each order is stuck, and who's fixing it"],
+              q: "Which orders won't ship this month, and how much cash is that?",
+              route: "product-delivery", cta: "See Delivery",
             },
             {
               key: "wf", icon: Users2, tone: "var(--thread)", name: "Workforce Intelligence",
-              tag: "Allocation & Capacity",
-              line: "Who's on what, and where the plan won't hold.",
-              points: ["Allocation vs plan by project", "Per-person utilisation & spare capacity", "Import people, projects & MS Project baselines"],
-              q: "Do we have the people to hit the plan?",
-              route: "product-workforce", cta: "Explore Workforce",
+              tag: "People & capacity",
+              line: "Who's working on which job, and the weeks you'll be short-handed.",
+              points: ["Who's booked on each job, and who has room", "The week a job needs more hands than you have", "Load people and jobs from a spreadsheet or Microsoft Project"],
+              q: "Do we have enough people to get these jobs out?",
+              route: "product-workforce", cta: "See Workforce",
             },
             {
               key: "rq", icon: ClipboardList, tone: "var(--blue)", name: "Requirements Intelligence",
-              tag: "Trace & Verification",
-              line: "What's specified, and what's still unverified.",
-              points: ["AI-drafted parent/child requirement trees", "Coverage, conflicts & verification gaps", "Trace to tests, design and change"],
-              q: "Which requirements aren't verified yet — and what's blocking them?",
-              route: "product-requirements", cta: "Explore Requirements",
+              tag: "Customer specs & checks",
+              line: "Everything the customer's spec asks for, and what you haven't checked yet.",
+              points: ["AI drafts the requirement list, and you edit it", "Items with no test or inspection yet", "Each item linked to its test, drawing and change"],
+              q: "What in this customer's spec haven't we checked yet?",
+              route: "product-requirements", cta: "See Requirements",
             },
           ].map((p) => (
             <div key={p.key} className="tf-tile" style={{ padding: 22, display: "flex", flexDirection: "column" }}>
@@ -1154,21 +1154,21 @@ function Home({ go, onContact }) {
                 <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: "1px solid var(--thread)", display: "grid", placeItems: "center", flexShrink: 0 }}>
                   <Sparkles size={20} color="var(--thread)" />
                 </div>
-                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--thread)" }}>The AI, built in</div>
+                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--thread)" }}>Ask in plain English</div>
               </div>
-              <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Meet Thread — the What-If assistant in every product</h2>
+              <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Ask Thread what happens if a job moves</h2>
               <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
-                Thread is page-aware. It sees the same live data you do and reasons over it — your actual allocations, commitments, blockers and requirements — not a generic chatbot bolted on top. Ask a what-if and it makes the trade-offs explicit.
+                Thread is the assistant inside every app. It reads the same orders, blockers, people and specs you see, so its answers use your numbers instead of general advice. Ask a what-if and it tells you what changes and what it costs.
               </p>
               <p className="tf-mono" style={{ color: "var(--faint)", fontSize: 11.5, lineHeight: 1.55, margin: 0 }}>
-                Grounded in your data · every answer cites the order, blocker, person or requirement behind it.
+                Every answer points to the order, blocker, person or requirement behind it.
               </p>
             </div>
             <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
               {[
-                "Pull two engineers off Aurora — what slips, and who's now overloaded?",
-                "Push this order two weeks — what's the revenue impact and which commitments move?",
-                "Reassign this blocker — who owns recovery, and does the plan still hold?",
+                "Two people are out next week. Which jobs slip, and who has room to cover?",
+                "If we push this order two weeks, how much invoicing moves, and which other orders change?",
+                "If I hand this blocker to someone else, does the ship date still hold?",
               ].map((ex) => (
                 <div key={ex} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "11px 13px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
                   <Sparkles size={14} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
@@ -1183,10 +1183,10 @@ function Home({ go, onContact }) {
         <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "linear-gradient(90deg,rgba(42,70,196,.05),rgba(62,111,224,.03))" }}>
           <Boxes size={18} color="var(--amber)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Run them together, or one at a time</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Run all three and they share one thread — the same customers, orders, parts, people and commitments — so a delivery risk, a capacity gap and an unverified requirement line up on the same screen. Or license any one on its own and add the others later.</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Buy one app, or several</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, orders, parts and people, so a late part, a short-handed week and an open inspection all show up against the same order.</div>
           </div>
-          <button className="tf-btn" onClick={onContact} style={{ flexShrink: 0 }}>Discuss licensing <ArrowRight size={15} /></button>
+          <button className="tf-btn" onClick={onContact} style={{ flexShrink: 0 }}>Ask about pricing <ArrowRight size={15} /></button>
         </div>
       </div>
 
@@ -1196,11 +1196,11 @@ function Home({ go, onContact }) {
         <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderColor: "var(--line2)", background: "linear-gradient(90deg,rgba(72,214,200,.06),rgba(255,138,61,.04))" }}>
           <Plug size={18} color="var(--thread)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Complements your stack — doesn't replace it</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Sit Threadwire above your ERP, MES, PLM or data platform. It ingests from Odoo, MRPeasy, JobBOSS, Sage, Epicor SMB, legacy SQL and Excel — adding the manufacturing operating model and execution workflow, not another platform to migrate to.</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Keeps the systems you already have</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>No new ERP and no migration. Threadwire reads your orders, parts and work orders from what you run today, including the spreadsheet that lives on one person's laptop, and has the picture of your shop filled in during the first week.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {["Odoo", "MRPeasy", "JobBOSS", "Sage", "Epicor SMB", "Legacy SQL"].map((n) => (
+            {["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"].map((n) => (
               <span key={n} className="tf-chip">{n}</span>
             ))}
           </div>
@@ -1209,9 +1209,9 @@ function Home({ go, onContact }) {
         {/* PER-PRODUCT PRICING POINTER (whole-platform pricing removed) */}
         <div style={{ marginBottom: 60 }}>
           <div className="tf-eyebrow" style={{ marginBottom: 10 }}>Pricing</div>
-          <h2 className="tf-disp" style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Priced per product</h2>
+          <h2 className="tf-disp" style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Priced per app</h2>
           <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 24px", maxWidth: 680 }}>
-            Each product is licensed on its own. Open a product page for its pricing and packaging, or get in touch and we'll scope the right combination.
+            Each app has its own price. Open an app's page to see what's in it, or tell us what's going wrong in your shop and we'll say where to start.
           </p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
             {PRODUCT_ORDER.map((k) => {
@@ -1235,23 +1235,23 @@ function Home({ go, onContact }) {
 
       {/* THE GAP + THE LOOP */}
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 22px 0" }}>
-        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The gap we close</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 10px", maxWidth: 820 }}>Systems of record and dashboards — but no closed loop for execution risk and ownership.</h2>
+        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>Why not another dashboard</div>
+        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 10px", maxWidth: 820 }}>A report tells you an order is late. Threadwire tells you why, and puts a name on the fix.</h2>
         <p style={{ color: "var(--muted)", fontSize: 15, lineHeight: 1.65, margin: "0 0 8px", maxWidth: 760 }}>
-          Reports tell you what happened; nobody owns what happens next. That's the white space Threadwire fills. We don't replace your data stack or your ERP — we sit above them and carry the work the last mile: from insight, to a prioritized action, to a named owner. Think Palantir-class execution outcomes, focused on a specific manufacturing problem — without the platform program.
+          Most small shops run on an ERP or QuickBooks, a few spreadsheets, and one person who knows where every job stands. When that person is out, nobody can say what's about to slip. Threadwire keeps that picture current for everyone and turns each problem into a task with an owner.
         </p>
         <p style={{ color: "var(--faint)", fontSize: 14, lineHeight: 1.6, margin: "0 0 26px", maxWidth: 760 }}>
-          Operational intelligence is a loop, not a dashboard. Most tools stop at <b style={{ color: "var(--muted)" }}>Understand</b>. Threadwire carries it through <b style={{ color: "var(--amber)" }}>Recommend and Act</b> — with accountability.
+          For example, when an order passes its promise date and still hasn't shipped, Threadwire flags it as a blocker for someone to <b style={{ color: "var(--amber)" }}>confirm and own</b>, before the customer has to ask.
         </p>
 
         <div className="tf-panel" style={{ padding: "20px 22px", marginBottom: 6, display: "flex", gap: 10, alignItems: "stretch", flexWrap: "wrap" }}>
           {[
-            { n: "Observe", d: "Connect ERP / MES / PLM / order facts" },
-            { n: "Understand", d: "Map entities, blockers & dependencies" },
-            { n: "Predict", d: "Surface delivery & revenue risk" },
-            { n: "Recommend", d: "Prioritize actions and trade-offs", hot: true },
-            { n: "Act", d: "Assign owners, track recovery", hot: true },
-            { n: "Learn", d: "Improve playbooks & rules" },
+            { n: "Connect", d: "Read orders, parts and work orders from your systems" },
+            { n: "Link", d: "Tie each order to its parts, jobs and problems" },
+            { n: "Warn", d: "Flag orders likely to ship late, and the cash behind them" },
+            { n: "Suggest", d: "Say what to fix first", hot: true },
+            { n: "Assign", d: "Put a name on each fix and track it", hot: true },
+            { n: "Improve", d: "Adjust the rules as you learn what works" },
           ].map((s, i, arr) => (
             <React.Fragment key={s.n}>
               <div style={{ flex: "1 1 150px", minWidth: 140 }}>
@@ -1265,7 +1265,7 @@ function Home({ go, onContact }) {
             </React.Fragment>
           ))}
         </div>
-        <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>The loop closes only when insight becomes ownership and action.</div>
+        <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>Nothing is fixed until someone owns it.</div>
       </div>
 
       {/* FOOTER */}
@@ -1279,8 +1279,8 @@ function Home({ go, onContact }) {
               <span className="tf-disp" style={{ fontWeight: 800, fontSize: 17 }}>{BRAND}</span>
             </div>
             <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", lineHeight: 1.6 }}>
-              Manufacturing Delivery Control.<br />
-              Protect customer commitments<br />and revenue.
+              Know which orders will ship late,<br />and why.<br />
+              Built for shops under 100 people.
             </div>
           </div>
           <div style={{ display: "flex", gap: 40, flexWrap: "wrap", flex: 1 }}>
