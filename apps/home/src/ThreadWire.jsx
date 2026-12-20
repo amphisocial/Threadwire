@@ -26,8 +26,6 @@ import {
 
 const BRAND = "Threadwire";
 const TAGLINE = "Manufacturing Delivery Control";
-const HEADLINE = "Know what will not ship—and the cash impact—before the customer does.";
-const ONE_LINER = "Your ERP records the order. Threadwire protects the delivery.";
 
 /* =========================================================================
    PRODUCT MODEL
@@ -697,17 +695,21 @@ const CTX = {
   workforce:
     "Threadwire Workforce Intelligence is an engineering-resource allocation and capacity module. It tracks people (by discipline, location, seniority), projects, allocations (a % loading per person per month), imported baselines/plans (the budget track), timekeeping actuals, and open resource requests. Core reads: allocated-vs-plan by project, per-person utilisation vs a policy ceiling (default 110%), discipline capacity and spare headroom, and attainment (actual vs plan). It answers What-If capacity questions: whether a request can be filled from spare capacity, who is over-allocated, which projects breach their plan if open requests are filled, and where headroom exists. Live numbers are supplied in a separate LIVE WORKFORCE DATA block when data is loaded — always use those exact figures.",
   home:
-    "Threadwire is a Manufacturing Delivery Control platform — not a generic AI or BI tool. It overlays Odoo, MRPeasy, JobBOSS, Sage, Epicor SMB, legacy SQL and Excel without replacing the ERP. Core promise: protect customer commitments and revenue. Target: mid-market discrete manufacturers ($20M–$200M revenue), high-mix/low-volume, make-to-order, engineer-to-order, contract manufacturing. Key modules: Delivery Calendar (sales orders by promise date, committed vs blocked revenue), Blockers (shop-floor issues tied to orders, owners, actions, revised dates, revenue at risk), Revenue Forecast (GM-level blocker-aware forecast by quarter/month), Digital Thread (work orders, BOM, ECO, PO, material forecasting), Direct Spend (BOM-linked sourcing, should-cost, Kraljic), ROI Calculator. Pricing: $2,500 Revenue at Risk Diagnostic (credited to pilot); $24K/yr Core (1 site, +$7.5K onboarding); $48K/yr Pro (3 sites, API, AI, +$15K onboarding); $90K–$150K/yr Enterprise. No free trial — the entry offer is a paid diagnostic. Sample data available in all tabs for exploration.",
+    "Threadwire is AI-accelerated apps for small companies, mostly under 100 people: machine shops, repair and auto shops, trailer builders, installers, roofers and print shops. Most of them have no ERP, MES or PLM, and none is needed: Threadwire works from what they already use, including QuickBooks, JobBOSS, ProShop, Epicor Kinetic, Fishbowl or plain spreadsheets. It is the apps themselves, on one thread. Operations apps: Delivery (every open job on one calendar, promised date vs the date it will really be ready), Blockers (the late part, failed check or pending permit holding up a job, tied to the job and customer, with one owner), Forecast (what can be billed this month and the cash that moves when a job slips), Digital Thread (parts, purchase orders, changes, inspections and sign-offs linked to each job), Work Instructions (step-by-step instructions per kind of job, kept current; a failed check becomes a blocker), Ask-AI (plain-English questions about jobs, parts and blockers, answers cite the record behind them, what-if questions like pushing a job two weeks). Front-office apps on the same thread: Product Catalogue, Marketing and the company Website. The loop: a problem is surfaced as a blocker, an owner is assigned, the promise date moves and the customer is told. Live in weeks, no IT team needed. Pricing: each app is priced on its own (per module); no amounts are published, so pricing is quoted on request.",
 };
 
 /* ---- per-page assistant configuration (the "Claude for this tile") ---- */
 const ASSISTANT = {
   home: {
-    subject: "Threadwire Delivery Control", accent: "var(--amber)",
-    intro: "Ask me about manufacturing delivery control, how Threadwire works, pricing, or how it overlays your ERP.",
-    suggestions: ["How does it overlay my ERP?", "What's the Revenue at Risk Diagnostic?", "How is pricing structured?"],
-    system: "You are the Threadwire product assistant. Threadwire is a Manufacturing Delivery Control platform — it protects customer commitments and revenue by connecting ERP and operational data, exposing blockers, assigning actions and using AI to prioritize recovery. It overlays existing ERPs (Odoo, MRPeasy, JobBOSS, Sage, Epicor SMB, legacy SQL, Excel) without replacement. Target buyers: COO/GM, VP Operations, CFO at mid-market discrete manufacturers ($20M–$200M, high-mix/make-to-order/contract). Pricing: $2,500 Revenue at Risk Diagnostic (credited to pilot); $24K/yr Core + $7.5K onboarding; $48K/yr Pro + $15K onboarding (flagship); $90K–$150K/yr Enterprise. No free trial — paid diagnostic is the entry motion. Be concise and outcome-focused. Never claim 'real-time' for CSV-based flows.\n\n" + CTX.home,
-    fallback: () => "Threadwire is Manufacturing Delivery Control — the operating layer that shows what will not ship, the revenue and cash exposure, why it is blocked, who owns recovery, and what promise date is now credible. It overlays your existing ERP without replacement and brings a live delivery review calendar, blocker workspace and AI-assisted investigation. Start with a $2,500 Revenue at Risk Diagnostic, then move to a paid 45-day pilot.",
+    subject: "Threadwire", accent: "var(--amber)",
+    intro: "Ask me what Threadwire's apps do, whether you need an ERP (you don't), or how pricing works.",
+    suggestions: ["Do I need an ERP to use this?", "Which app should a small shop start with?", "How is pricing structured?"],
+    system: "You are the Threadwire product assistant on the public website. Threadwire is AI-accelerated apps for small companies, mostly under 100 people. Speak plainly to an owner or ops lead at a small shop. Never call Threadwire an ERP overlay and never assume the visitor has an ERP, MES or PLM: most don't, and Threadwire works from QuickBooks, JobBOSS, ProShop, Epicor Kinetic, Fishbowl or spreadsheets. Pricing is per app; no amounts are published, so never quote a price, a tier, a discount or a free trial. Tell visitors to use Talk to us for pricing. Don't invent customers, numbers or certifications. Be concise and use job, customer and promise-date language. Never claim 'real-time' for CSV-based flows.\n\n" + CTX.home,
+    fallback: (q) =>
+      /erp|mes|plm|quickbooks|spreadsheet|system/i.test(q) ? "You don't need an ERP. Threadwire works from what you already use, whether that's QuickBooks, JobBOSS, ProShop, Epicor Kinetic, Fishbowl or a spreadsheet, and it's live in weeks without an IT team."
+      : /pric|cost|plan|how much/i.test(q) ? "Each app is priced on its own, so you pay for the problems you have and add apps later on the same thread. We don't publish amounts yet; use Talk to us and we'll send pricing for the apps that fit."
+      : /start|which app|first/i.test(q) ? "Most small shops start with Delivery and Blockers: every open job on one calendar, the real ready date next to the promised one, and each problem holding up a job with one person on it."
+      : "Threadwire is AI-accelerated apps for small companies: Delivery, Blockers, Forecast, Digital Thread, Work Instructions and Ask-AI, plus catalogue, marketing and your website on the same thread. When a part is late or a check fails, it raises the blocker, puts a name on it, moves the promise date and tells the customer. No ERP needed, and it's live in weeks.",
   },
   assets: {
     subject: "Assets & Equipment", accent: "var(--amber)",
@@ -1053,12 +1055,15 @@ function DockedAssistant({ route, chat, update, open, setOpen, botCtx, snapshot,
 }
 
 /* ----------------------------- HOME ------------------------------------- */
-/* Delivery product pricing — shown on the Delivery product page. */
+/* Per-app pricing — shown on the Delivery product page. Where We Play: apps are priced per module.
+   No amounts are published here; pricing is quoted on request. */
 const DELIVERY_TIERS = [
-  { key: "diagnostic", label: "Revenue at Risk\nDiagnostic", price: "$2,500", period: "one-time", note: "Credited toward pilot", included: ["ERP/CSV data extracts", "Exposure map — committed vs blocked", "Data-health score", "Top blocker list", "Pilot design session"], highlight: false, cta: "Request a diagnostic" },
-  { key: "core", label: "Threadwire Core", price: "$24,000", period: "/ year", note: "+ onboarding fee", included: ["Single site", "Broad viewer access", "CSV / SFTP integration", "Delivery calendar & blocker workspace", "Standard dashboards"], highlight: false, cta: "Get in touch" },
-  { key: "pro", label: "Threadwire Pro", price: "$48,000", period: "/ year", note: "+ onboarding fee", included: ["Multiple sites", "API integration", "AI assistant", "Blocker-aware revenue forecast", "Advanced prioritization", "Quarterly value review"], highlight: true, cta: "Get in touch" },
-  { key: "enterprise", label: "Enterprise", price: "Custom", period: "", note: "Contact us", included: ["Multi-site, multi-ERP", "SSO / SCIM / SLA", "Data warehouse integration", "Advanced governance", "Enterprise success plan"], highlight: false, cta: "Get in touch" },
+  { key: "delivery", label: "Delivery", price: "Per app", period: "", note: "Pricing on request", included: ["Every open job on one calendar", "The date you promised, and the date it will really be ready", "Late jobs flagged before the customer calls"], highlight: false, cta: "Ask about pricing" },
+  { key: "blockers", label: "Blockers", price: "Per app", period: "", note: "Pricing on request", included: ["Each blocker tied to its job and its customer", "One owner per blocker", "The promise date moves when a blocker does"], highlight: false, cta: "Ask about pricing" },
+  { key: "forecast", label: "Forecast", price: "Per app", period: "", note: "Pricing on request", included: ["What you can bill this month", "The cash that moves when a job slips", "Built from your open jobs"], highlight: false, cta: "Ask about pricing" },
+  { key: "thread", label: "Digital Thread", price: "Per app", period: "", note: "Pricing on request", included: ["Parts, purchase orders and changes linked to each job", "Which jobs a late part will touch", "Inspection records and sign-offs in one place"], highlight: false, cta: "Ask about pricing" },
+  { key: "instructions", label: "Work Instructions", price: "Per app", period: "", note: "Pricing on request", included: ["Step-by-step instructions for each kind of job", "Always the current version", "A failed check becomes a blocker"], highlight: false, cta: "Ask about pricing" },
+  { key: "askai", label: "Ask-AI", price: "Per app", period: "", note: "Pricing on request", included: ["Plain-English questions about your jobs", "Answers point to the record behind them", "What-if questions, like moving a job two weeks"], highlight: false, cta: "Ask about pricing" },
 ];
 
 function Home({ go, onContact }) {
@@ -1266,7 +1271,7 @@ function Home({ go, onContact }) {
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={onContact}>Ask about pricing <ArrowRight size={14} /></button>
-            <button className="tf-btn" onClick={() => go("product-delivery")}>See Delivery pricing <ArrowRight size={14} /></button>
+            <button className="tf-btn" onClick={() => go("product-delivery")}>See pricing by app <ArrowRight size={14} /></button>
           </div>
         </div>
 
@@ -1553,14 +1558,14 @@ function ProductPage({ productKey, go, onContact }) {
           <div className="tf-eyebrow" style={{ marginBottom: 10 }}>Pricing</div>
           {c.pricing === "tiers" ? (
             <>
-              <h2 className="tf-disp" style={{ fontSize: 26, fontWeight: 800, margin: "0 0 8px" }}>Site-based pricing. No per-seat friction.</h2>
+              <h2 className="tf-disp" style={{ fontSize: 26, fontWeight: 800, margin: "0 0 8px" }}>Priced per app. Start with the one you need.</h2>
               <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 26px", maxWidth: 680 }}>
-                Delivery needs planners, operations, finance and customer service to participate. Per-seat pricing would undermine the cross-functional workflow that creates the value.
+                Each app has its own price, so you pay for the problems you have and add apps on the same thread later. Tell us what's going wrong in your business and we'll send pricing for the apps that fit.
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 14, alignItems: "start" }}>
                 {DELIVERY_TIERS.map((t) => (
                   <div key={t.key} className="tf-panel" style={{ padding: 22, border: t.highlight ? `1px solid ${p.tone}` : "1px solid var(--line)", position: "relative" }}>
-                    {t.highlight && <div style={{ position: "absolute", top: 12, right: 12 }}><Tag tone="amber">Most popular</Tag></div>}
+                    {t.highlight && <div style={{ position: "absolute", top: 12, right: 12 }}><Tag tone="amber">Start here</Tag></div>}
                     <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3, whiteSpace: "pre-line", marginBottom: 6 }}>{t.label}</div>
                     <div className="tf-disp" style={{ fontSize: 30, fontWeight: 800, color: t.highlight ? p.tone : "var(--ink)", margin: "12px 0 2px", lineHeight: 1 }}>{t.price}</div>
                     <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>{t.period}</div>
@@ -1582,7 +1587,7 @@ function ProductPage({ productKey, go, onContact }) {
               <div style={{ flex: 1, minWidth: 300 }}>
                 <h2 className="tf-disp" style={{ fontSize: 22, fontWeight: 800, margin: "0 0 8px" }}>Let's scope {p.short} to your team</h2>
                 <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: 0, maxWidth: 620 }}>
-                  {p.short} is priced to your team size and rollout. Tell us a little about your environment and we'll put together pricing and a diagnostic.
+                  {p.short} is priced as its own app. Tell us a little about your business and we'll send pricing.
                 </p>
               </div>
               <button className="tf-btn tf-btn-primary" style={{ flexShrink: 0 }} onClick={() => onContact(productKey)}>Contact for pricing <ArrowRight size={15} /></button>
@@ -1594,9 +1599,9 @@ function ProductPage({ productKey, go, onContact }) {
         <div className="tf-panel" style={{ padding: "22px 24px", marginBottom: 64, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "var(--bg2)" }}>
           <Icon size={18} color={p.tone} />
           <span style={{ fontSize: 14, color: "var(--muted)" }}>
-            <b style={{ color: "var(--ink)" }}>Want to see {p.short} on your data?</b> Start with a diagnostic — we'll map your exports and show the exposure before you commit.
+            <b style={{ color: "var(--ink)" }}>Want to see {p.short} on your own jobs?</b> Send us what you use today, even a spreadsheet, and we'll show you what it finds.
           </span>
-          <button className="tf-btn tf-btn-primary" style={{ marginLeft: "auto" }} onClick={() => onContact(productKey)}>Request a diagnostic <ArrowRight size={15} /></button>
+          <button className="tf-btn tf-btn-primary" style={{ marginLeft: "auto" }} onClick={() => onContact(productKey)}>Talk to us <ArrowRight size={15} /></button>
         </div>
       </div>
     </div>
