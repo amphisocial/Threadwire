@@ -12,7 +12,7 @@ const prefersReduced = () =>
 const TONE = { red: "#F0646A", amber: "#F0A93B", teal: "#2BC4B0" };
 const ADVANCE_MS = 9000;
 
-export function ShopFloorHero({ children }) {
+export function ShopFloorHero({ children, className = "" }) {
   const canvasRef = useRef(null);
   const ctrl = useRef(null);
   const calloutRefs = useRef([]);
@@ -59,7 +59,7 @@ export function ShopFloorHero({ children }) {
 
   const scene = SCENES[idx];
   return (
-    <section className="tw-hero">
+    <section className={"tw-hero" + (className ? " " + className : "")}>
       <div className="tw-hero-backdrop" aria-hidden="true" />
       <canvas ref={canvasRef} className={"tw-hero-canvas" + (ready ? " is-ready" : "") + (fading ? " is-fading" : "")} aria-label={`3D view of a ${scene.label.toLowerCase()} shop floor`} role="img" />
       <div className={"tw-callouts" + (fading || !ready ? " is-hidden" : "")} aria-hidden="true">

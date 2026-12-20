@@ -4,7 +4,17 @@ import AIWorkbench from "./workbench/AIWorkbench.jsx";
 import { PeggingExplorerPro, EcoImpactAnalyzerPro } from "./thread/DigitalThreadPro.jsx";
 import WorkforceIntelligence from "./workforce/WorkforceIntelligence.jsx";
 import { getQuotes, convertQuote } from "./lib/api.js";
-import { ShopFloorHero, ShopFloorTile, SHOPFLOOR_CSS } from "./marketing/ShopFloor.jsx";
+import { ShopFloorHero, SHOPFLOOR_CSS } from "./marketing/ShopFloor.jsx";
+import { VideoHero, LoopVideo, StoryVideo, VIDEO_CSS } from "./marketing/Video.jsx";
+import heroWebm from "./marketing/media/hero.webm";
+import heroMp4 from "./marketing/media/hero.mp4";
+import heroPoster from "./marketing/media/hero-poster.jpg";
+import lineWebm from "./marketing/media/line.webm";
+import lineMp4 from "./marketing/media/line.mp4";
+import linePoster from "./marketing/media/line-poster.jpg";
+import storyWebm from "./marketing/media/story.webm";
+import storyMp4 from "./marketing/media/story.mp4";
+import storyPoster from "./marketing/media/story-poster.jpg";
 import {
   LineChart, Line, XAxis, YAxis, ReferenceLine, ResponsiveContainer, Tooltip,
   AreaChart, Area, BarChart, Bar, CartesianGrid,
@@ -1168,7 +1178,6 @@ const HOME_CSS = `
   .tw-app-cta{font-size:14px;font-weight:600;color:var(--amber);display:inline-flex;align-items:center;gap:8px;transition:gap .2s}
   .tw-app:hover .tw-app-cta{gap:12px}
 
-  .tw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:44px}
 
   .tw-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:44px}
   .tw-card{background:var(--bg);padding:28px 26px 30px}
@@ -1215,7 +1224,7 @@ const HOME_CSS = `
   @media (max-width:980px){
     .tw-app{grid-template-columns:50px 1fr;gap:14px 18px}
     .tw-app > :nth-child(3),.tw-app > :nth-child(4){grid-column:2}
-    .tw-tiles,.tw-cards{grid-template-columns:1fr}
+    .tw-cards{grid-template-columns:1fr}
     .tw-ask,.tw-cta-in{grid-template-columns:1fr}
     .tw-loop{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:34px}
     .tw-loop:before{display:none}
@@ -1234,10 +1243,10 @@ function Home({ go, onContact }) {
   const systems = ["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"];
   return (
     <div className="tw-home">
-      <style>{SHOPFLOOR_CSS + HOME_CSS}</style>
+      <style>{SHOPFLOOR_CSS + HOME_CSS + VIDEO_CSS}</style>
 
-      {/* HERO: live 3D shop floors */}
-      <ShopFloorHero>
+      {/* HERO: factory floor video */}
+      <VideoHero webm={heroWebm} mp4={heroMp4} poster={heroPoster}>
         <div className="tw-eyebrow">AI-accelerated apps for small companies under 100 people</div>
         <h1 className="tw-h1">Every app your company needs. None of the enterprise maintenance.</h1>
         <p className="tw-tagline">Blockers surfaced · Owners assigned · Customers updated</p>
@@ -1245,7 +1254,7 @@ function Home({ go, onContact }) {
           <button className="tw-btn tw-btn-solid" onClick={toApps}>See the six apps <ArrowRight size={16} /></button>
           <button className="tw-btn tw-btn-line" onClick={onContact}>Talk to us about your shop</button>
         </div>
-      </ShopFloorHero>
+      </VideoHero>
 
       {/* STATEMENT */}
       <div className="tw-wrap tw-statement">
@@ -1282,13 +1291,10 @@ function Home({ go, onContact }) {
       </div>
 
       {/* SHOP FLOORS IN 3D */}
-      <div className="tw-wrap tw-sec">
+      <ShopFloorHero className="tw-stage">
         <div className="tw-eyebrow">One thread. Every shop floor.</div>
         <h2 className="tw-h2" style={{ maxWidth: 900 }}>It's built for machine shops, repair shops, trailer builders, installers and print shops.</h2>
-        <div className="tw-tiles">
-          {[0, 1, 2].map((i) => <ShopFloorTile key={i} scene={i} />)}
-        </div>
-      </div>
+      </ShopFloorHero>
 
       {/* SAME THREAD — FRONT OFFICE */}
       <div className="tw-wrap tw-sec">
@@ -1358,6 +1364,8 @@ function Home({ go, onContact }) {
 
       {/* THE GAP + THE LOOP */}
       <div className="tw-wrap tw-sec">
+        <div className="tw-gap">
+        <div>
         <div className="tw-eyebrow">Why not another dashboard</div>
         <h2 className="tw-h2" style={{ maxWidth: 1000 }}>A report tells you a job is late. Threadwire tells you why, puts a name on the fix and tells the customer.</h2>
         <p className="tw-lead" style={{ maxWidth: 780 }}>
@@ -1366,6 +1374,9 @@ function Home({ go, onContact }) {
         <p style={{ color: "var(--faint)", fontSize: 15, lineHeight: 1.6, margin: "14px 0 0", maxWidth: 780 }}>
           For example, when a brake part is delayed by the supplier, Threadwire raises a blocker on the job, <b style={{ color: "var(--amber)", fontWeight: 600 }}>moves the promise date and tells the customer</b> the car will be ready Thursday, and someone on the team owns the recovery.
         </p>
+        </div>
+        <StoryVideo webm={storyWebm} mp4={storyMp4} poster={storyPoster} label="A 30-second video: a late part at a repair shop, a failed torque check, a delayed shingle delivery and a failed print, each raised as a blocker, owned and sent to the customer" />
+        </div>
         <div className="tw-loop">
           {[
             { n: "Connect", d: "Read jobs, parts and customers from QuickBooks, spreadsheets or your shop system" },
@@ -1387,7 +1398,9 @@ function Home({ go, onContact }) {
       </div>
 
       {/* PRICING */}
-      <div className="tw-cta">
+      <div className="tw-cta has-video">
+        <LoopVideo webm={lineWebm} mp4={lineMp4} poster={linePoster} className="tw-cta-video" />
+        <div className="tw-cta-shade" aria-hidden="true" />
         <div className="tw-wrap tw-cta-in">
           <div>
             <div className="tw-eyebrow">Pricing</div>
