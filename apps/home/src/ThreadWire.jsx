@@ -1069,11 +1069,12 @@ function Home({ go, onContact }) {
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "70px 22px 54px" }}>
           <div className="tf-eyebrow" style={{ marginBottom: 18 }}>AI-accelerated apps for small companies under 100 people</div>
           <h1 className="tf-disp" style={{ fontSize: "clamp(30px,4.8vw,56px)", fontWeight: 800, maxWidth: 960, margin: 0, lineHeight: 1.08 }}>
-            Blockers surfaced. Owners assigned. Customers updated.
+            Every app your company needs. None of the enterprise maintenance.
           </h1>
-          <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 30px" }}>
-            When a part is late, a check fails or a permit is still pending, Threadwire raises the blocker, puts a name on it, moves the promise date and tells the customer. It's built for machine shops, repair shops, installers and print shops that run on QuickBooks and spreadsheets, not an ERP. You don't need an IT team, and it's live in weeks.
+          <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 14px" }}>
+            Threadwire is the apps themselves, on one thread: delivery, blockers, forecast, work instructions and Ask-AI for operations, plus catalogue, marketing and your website for the front office. When a part is late or a check fails, it raises the blocker, puts a name on it, moves the promise date and tells the customer. It's built for machine shops, repair shops, trailer builders, installers and print shops. You don't need an ERP or an IT team, and it's live in weeks.
           </p>
+          <p className="tf-mono" style={{ color: "var(--thread)", fontSize: 13, letterSpacing: ".04em", margin: "0 0 26px" }}>Blockers surfaced · Owners assigned · Customers updated</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="tf-btn tf-btn-primary" onClick={() => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); }}>
               See the six apps <ArrowRight size={16} />
@@ -1172,6 +1173,30 @@ function Home({ go, onContact }) {
           ))}
         </div>
 
+        {/* SAME THREAD — FRONT OFFICE */}
+        <div className="tf-panel" style={{ padding: "22px 24px", marginBottom: 20 }}>
+          <div className="tf-eyebrow" style={{ marginBottom: 6 }}>Same thread. Front office too.</div>
+          <h3 className="tf-disp" style={{ fontSize: 21, fontWeight: 800, margin: "0 0 6px" }}>Your catalogue, marketing and website run on the same jobs and products</h3>
+          <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 16px", maxWidth: 760 }}>
+            No more spreadsheet exports between a separate CRM, catalogue and website. When operations changes, the front office sees it.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
+            {[
+              { icon: FileText, name: "Product Catalogue", d: "Spec sheets built from your current product data, so the sheet matches what you build." },
+              { icon: Send, name: "Marketing", d: "Pick a group of customers from your order history and get a campaign drafted for you to review." },
+              { icon: Link2, name: "Website", d: "The availability your website shows matches what operations can actually deliver." },
+            ].map((f) => (
+              <div key={f.name} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
+                <f.icon size={16} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 3 }}>{f.name}</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.45 }}>{f.d}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* THREAD — THE WHAT-IF ASSISTANT */}
         <div id="ask-ai" className="tf-panel" style={{ padding: 0, marginBottom: 20, overflow: "hidden", border: "1px solid var(--line2)" }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(280px,1.05fr)", gap: 0 }}>
@@ -1187,12 +1212,12 @@ function Home({ go, onContact }) {
                 Ask-AI works inside every app. It reads the same jobs, blockers, parts and customers you see, so its answers use your numbers instead of general advice. Ask a what-if and it gives you options, what each one changes and what it costs.
               </p>
               <p className="tf-mono" style={{ color: "var(--faint)", fontSize: 11.5, lineHeight: 1.55, margin: 0 }}>
-                Every answer points to the order, blocker, person or requirement behind it.
+                Explicit trade-offs. Cited, not guessed. Every answer points to the job, blocker or person behind it.
               </p>
             </div>
             <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
               {[
-                "The torque check failed on work order #2217. What are my options, and which one ships on time?",
+                "The torque check failed at the axle station. What are my options, and which one keeps Friday?",
                 "The permit on install #64 is still pending. Where should the crew go tomorrow?",
                 "If we push this job two weeks, how much billing moves, and which customers need to hear?",
               ].map((ex) => (
@@ -1223,7 +1248,7 @@ function Home({ go, onContact }) {
           <Plug size={18} color="var(--thread)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Works with what you have, even if that's a spreadsheet</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>You don't need an ERP. Most small companies run on QuickBooks, a scheduling spreadsheet and a whiteboard. Threadwire reads what you have, keeps your jobs, parts and customers in its own store, and is set up in the first week. If you do run a shop system, it reads that too.</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>You don't need an ERP, or a separate CRM, catalogue and website that never agree. Most small companies run on QuickBooks, a scheduling spreadsheet and a whiteboard. Threadwire reads what you have, keeps your jobs, parts, products and customers on one thread, and is set up in the first week. If you do run a shop system, it reads that too.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"].map((n) => (
@@ -1279,7 +1304,7 @@ function Home({ go, onContact }) {
             </React.Fragment>
           ))}
         </div>
-        <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>Nothing is fixed until someone owns it.</div>
+        <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>Insight, then an owner, then action. Nothing is fixed until someone owns it.</div>
       </div>
 
       {/* FOOTER */}
