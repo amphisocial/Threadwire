@@ -1,0 +1,67 @@
+// Quick checks of the vault rules: node server/selftest.mjs
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { buildDemoVault, DEMO_USERS } from "../src/core/seed.js";
+import { applyOp, canRead, canEdit, visibleState, currentVersion, retentionDue } from "../src/core/vault.js";
+import { search, browseView, relationships } from "../src/core/search.js";
+import { suggestMetadata, answerLocally, summarize, keyInfo } from "../src/core/ai.js";
+import { diffLines, diffStats } from "../src/core/diff.js";
+
+const blobs = new Map();
+const putBlob = async (text) => { const sha = createHash("sha256").update(text).digest("hex"); blobs.set(sha, text); return { sha, size: Buffer.byteLength(text) }; };
+const s = await buildDemoVault({ putBlob });
+const [alex, sam, priya, chris] = s.users;
+const objs = Object.values(s.objects);
+console.log("objects", objs.length, "audit", s.audit.length, "assignments", s.assignments.length);
+
+const hb = objs.find((o) => o.title.startsWith("Employee handbook"));
+assert.equal(canRead(s, priya, hb), false, "HR doc hidden from sales");
+assert.equal(canRead(s, chris, hb), true);
+assert.equal(visibleState(s, priya).objects[hb.id], undefined);
+
+const dwg = objs.find((o) => o.title.startsWith("DWG-4410"));
+assert.equal(s.workflows.find((w) => w.id === dwg.workflow.id).states.find((x) => x.id === dwg.workflow.state).name, "Effective");
+assert.equal(canEdit(s, priya, dwg), false, "locked when effective");
+assert.throws(() => applyOp(s, priya, "checkOut", { id: dwg.id }));
+console.log("dwg versions", dwg.versions.length, dwg.versions.map((v) => v.comment).join(" | "));
+const vs = dwg.versions.filter((v) => v.files.length);
+const a = vs.find((v) => v.files[0].text.includes("Rev B")), b = currentVersion(dwg);
+console.log("diff", diffStats(diffLines(a.files[0].text, b.files[0].text)));
+
+const r = search(s, alex, { q: "torque" });
+console.log("search torque:", r.results.map((x) => x.obj.title));
+const r2 = search(s, alex, { q: "class:contract customer:harbor" });
+console.log("search contract harbor:", r2.results.map((x) => x.obj.title));
+const v = browseView(s, alex, s.views.find((x) => x.id === "v_customer"), []);
+console.log("view customers:", v.folders.map((f) => f.label + " " + f.count).join(", "));
+console.log("expiring:", browseView(s, alex, s.views.find((x) => x.id === "v_expiring"), [ "c_contract" ]).items.map((o) => o.title));
+const harbor = objs.find((o) => o.title === "Harbor Marine Inc.");
+console.log("rels harbor:", relationships(s, harbor).length);
+
+const sug = suggestMetadata(s, { filename: "Invoice 5521 Ridgeline.pdf", text: "Invoice INV-5521\nBill to Ridgeline Trailers LLC\nAmount due: $4,210.00\nDue date: 2027-02-01. Payment terms net 30." });
+console.log("suggest:", sug.classId, sug.confidence.toFixed(2), JSON.stringify(sug.props));
+const sug2 = suggestMetadata(s, { filename: "NDA-coastal.docx", text: "This Non-Disclosure Agreement is made between Coastal Coatings Co. and Ridge & Rivet. It expires on March 3, 2028." });
+console.log("suggest2:", sug2.classId, JSON.stringify(sug2.props));
+console.log("answer:", answerLocally(s, alex, "What torque do the pontoon brackets need?").text.slice(0, 300));
+console.log("answer2:", answerLocally(s, priya, "when does the Harbor Marine agreement expire").text.slice(0, 300));
+console.log("summary:", summarize(objs.find((o) => o.title.startsWith("Master")).versions.at(-1).files[0].text));
+console.log("keyinfo:", JSON.stringify(keyInfo(objs.find((o) => o.title.startsWith("Master")).versions.at(-1).files[0].text)).slice(0, 500));
+
+// Workflow + signature rules
+const q = objs.find((o) => o.title.startsWith("Quote Q-2291"));
+assert.throws(() => applyOp(s, priya, "transition", { id: q.id, transition: "t_approve", signatureName: "Priya Shah" }), /Approvers/);
+assert.throws(() => applyOp(s, sam, "transition", { id: q.id, transition: "t_approve", signatureName: "Wrong" }), /full name/);
+applyOp(s, sam, "transition", { id: q.id, transition: "t_approve", signatureName: "Sam Rivera", comment: "ok" });
+assert.equal(q.workflow.state, "approved");
+assert.ok(currentVersion(q).signature);
+// share link and retention
+const tok = applyOp(s, priya, "createShareLink", { id: q.id, days: 7 }).token;
+assert.ok(tok.length >= 20);
+const ret = applyOp(s, alex, "runRetention", {}, Date.now() + 9 * 365 * 86400000);
+console.log("retention in 9 years:", ret.results.length, "objects flagged/archived");
+// delete / restore / destroy
+const nda = objs.find((o) => o.title.startsWith("Mutual NDA"));
+assert.throws(() => applyOp(s, sam, "remove", { id: nda.id }));
+applyOp(s, priya, "remove", { id: nda.id });
+applyOp(s, alex, "restore", { id: nda.id });
+console.log("ALL CHECKS PASSED");
