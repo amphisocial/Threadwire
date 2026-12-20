@@ -1,6 +1,6 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import {
-  FileText, GitBranch, ArrowRight, ChevronRight, Sparkles, Upload,
+  FileText, GitBranch, ArrowRight, ChevronRight, MessageSquareText, Upload,
   Check, X, Pencil, Link2, Inbox, Clock, Bot, ShieldCheck, Layers,
   FlaskConical, ScrollText, Zap, FolderOpen, ClipboardList, Image as ImageIcon,
 } from "lucide-react";
@@ -23,7 +23,7 @@ import { AGENT_META, DEFAULT_PROMPTS, getPrompt } from "./prompts.js";
 /* ----------------------------- scoped styles ---------------------------- */
 const WBStyles = () => (
   <style>{`
-  .wb{ --wb-brand:#2A46C4; --wb-brand-ink:#1B2E8C; --wb-brand-wash:#E9EDFB;
+  .wb{ --wb-brand:#0B7A6E; --wb-brand-ink:#075E55; --wb-brand-wash:#E9EDFB;
        --wb-ok:#12784E; --wb-ok-wash:#E2F1E9; --wb-ok-line:#A9D6C0;
        --wb-no:#AC3247; --wb-no-wash:#F9E8EC; --wb-no-line:#E6B7C0;
        --wb-ai:#B27C12; --wb-ai-2:#8f6410; --wb-ai-wash:#FAF2DD; --wb-ai-line:#E7CF97;
@@ -39,7 +39,7 @@ const WBStyles = () => (
   /* agent gallery */
   .wb-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
   .wb-agent{position:relative;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;transition:.18s;cursor:pointer;display:flex;flex-direction:column;min-height:196px}
-  .wb-agent:hover{border-color:var(--wb-brand);box-shadow:0 18px 44px -26px rgba(42,70,196,.5);transform:translateY(-3px)}
+  .wb-agent:hover{border-color:var(--wb-brand);box-shadow:0 18px 44px -26px rgba(11,122,110,.5);transform:translateY(-3px)}
   .wb-agent.locked{cursor:default;opacity:.72}
   .wb-agent.locked:hover{transform:none;border-color:var(--line);box-shadow:none}
   .wb-agent .ai{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px;flex:none}
@@ -47,7 +47,7 @@ const WBStyles = () => (
   .wb-agent p{margin:0;font-size:13px;color:var(--muted);line-height:1.5;flex:1}
   .wb-agent .row{display:flex;align-items:center;gap:8px;margin-top:14px}
   .wb-agent .open{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--wb-brand)}
-  .wb-badge{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;font-weight:600}
+  .wb-badge{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:6px;font-weight:600}
   .wb-badge.live{background:var(--wb-ok-wash);color:var(--wb-ok)}
   .wb-badge.next{background:var(--wb-ai-wash);color:var(--wb-ai-2)}
   .wb-badge.soon{background:var(--inset);color:var(--faint)}
@@ -82,7 +82,7 @@ const WBStyles = () => (
   .wb-drop .fmt{margin-top:9px;font-family:var(--mono);font-size:11px;color:var(--faint)}
   .wb-paste{width:100%;border:1px solid var(--line2);border-radius:10px;padding:12px;font-size:13px;line-height:1.6;min-height:96px;resize:vertical;background:var(--panel);font-family:var(--body);color:var(--ink)}
   .wb-paste:focus{outline:none;border-color:var(--wb-brand)}
-  .wb-orline{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--faint);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .wb-orline{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--faint);font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
   .wb-orline::before,.wb-orline::after{content:"";height:1px;background:var(--line);flex:1}
 
   .wb-filelist{display:flex;flex-direction:column;gap:8px;margin-top:14px}
@@ -189,7 +189,7 @@ const WBStyles = () => (
   .wb-card textarea.edit{width:100%;border:1px solid var(--wb-brand);border-radius:8px;padding:11px;font-size:14px;line-height:1.55;resize:vertical;min-height:74px;margin-top:2px;background:var(--wb-brand-wash);color:var(--ink);font-family:var(--body)}
   .wb-card textarea.edit:focus{outline:2px solid var(--wb-brand-wash)}
   .wb-rationale{margin-top:12px;padding:11px 13px;background:var(--wb-ai-wash);border:1px solid var(--wb-ai-line);border-radius:8px;font-size:12.5px;line-height:1.55;color:var(--muted)}
-  .wb-rationale .h{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wb-ai-2);font-weight:700;margin-right:6px}
+  .wb-rationale .h{font-family:var(--mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--wb-ai-2);font-weight:700;margin-right:6px}
   .wb-origin{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
   .wb-origin .s{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:7px}
   .wb-origin a{color:var(--wb-brand);text-decoration:none;font-weight:600;cursor:pointer;font-size:12.5px}
@@ -257,7 +257,7 @@ const WBStyles = () => (
   .wb-tc{margin-top:2px}
   .wb-tc-obj{font-size:14px;line-height:1.5;color:var(--ink);margin-bottom:12px}
   .wb-tc-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;margin-bottom:12px}
-  .wb-tc-h{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--wb-brand-ink);font-weight:700;margin-bottom:5px}
+  .wb-tc-h{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--wb-brand-ink);font-weight:700;margin-bottom:5px}
   .wb-tc ul,.wb-tc ol{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--muted)}
   .wb-tc-row{padding:9px 11px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);margin-top:8px;font-size:13px;color:var(--ink)}
   .wb-tc-row.pf{background:var(--wb-ok-wash);border-color:var(--wb-ok-line)}
@@ -345,7 +345,7 @@ function PromptStrip({ meta, prompt, setPrompt, dirty, open, setOpen, review, on
     <>
       <div className="wb-promptbar">
         <div className="lft">
-          <div className="wb-ai-badge"><Sparkles size={16} /></div>
+          <div className="wb-ai-badge"><MessageSquareText size={16} /></div>
           <div>
             <div className="t1">Curated prompt · {meta.name}{dirty ? " · edited for this run" : ""}</div>
             <div className="t2">{meta.v} · locked by admin · fine-tune before {review ? "re-running" : "running"}</div>
@@ -358,7 +358,7 @@ function PromptStrip({ meta, prompt, setPrompt, dirty, open, setOpen, review, on
       {open && (
         <div className="wb-prompt-editor">
           <div className="wb-pe-head">
-            <div className="t"><Sparkles size={14} /> Curated prompt — editable for this run only</div>
+            <div className="t"><MessageSquareText size={14} /> Curated prompt — editable for this run only</div>
             <span className="wb-varchip">reverts to {meta.v} after run</span>
           </div>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} />
@@ -366,7 +366,7 @@ function PromptStrip({ meta, prompt, setPrompt, dirty, open, setOpen, review, on
             <span className="note">Auto-filled: {meta.vars.map((v) => <span key={v} className="wb-varchip" style={{ marginRight: 5 }}>{v}</span>)}</span>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="tf-btn tf-btn-ghost" style={{ padding: "6px 11px", fontSize: 12.5 }} onClick={() => setPrompt(defaultPrompt)}>Reset to {meta.v}</button>
-              {review && <button className="tf-btn tf-btn-primary" style={{ padding: "6px 11px", fontSize: 12.5 }} onClick={onRerun}><Sparkles size={13} /> Re-run</button>}
+              {review && <button className="tf-btn tf-btn-primary" style={{ padding: "6px 11px", fontSize: 12.5 }} onClick={onRerun}><MessageSquareText size={13} /> Re-run</button>}
             </div>
           </div>
         </div>
@@ -712,7 +712,7 @@ function ExtractorAgent({ toast }) {
           <div className="wb-actionbar">
             <div className="sum">{hasSource ? <><b>Source ready.</b> Run extraction to surface candidate requirements.</> : "Add at least one source to begin."}</div>
             <div style={{ flex: 1 }} />
-            <button className="tf-btn tf-btn-primary" disabled={!hasSource} onClick={runExtract}><Sparkles size={15} /> Extract requirements <ArrowRight size={15} /></button>
+            <button className="tf-btn tf-btn-primary" disabled={!hasSource} onClick={runExtract}><MessageSquareText size={15} /> Extract requirements <ArrowRight size={15} /></button>
           </div>
         </>
       ))}
@@ -939,7 +939,7 @@ function DerivationAgent({ toast }) {
       let body = "";
       Object.keys(byP).forEach((pid) => {
         const p = parents.find((x) => x.id === pid) || { text: "" };
-        body += `<h2 style="font-family:Arial;font-size:13pt;color:#1B2E8C">Parent ${pid}</h2><p style="font-family:Arial;font-size:10pt;color:#333"><i>${p.text}</i></p><table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-family:Arial;font-size:10pt;width:100%"><tr style="background:#EEF2F5"><th align="left">ID</th><th align="left">Type</th><th align="left">Derived requirement</th><th align="left">Rationale</th></tr>${byP[pid].map((d) => `<tr><td>${d.id}</td><td>${d.type}</td><td>${exportText(d)}</td><td>${d.rationale}</td></tr>`).join("")}</table><br>`;
+        body += `<h2 style="font-family:Arial;font-size:13pt;color:#075E55">Parent ${pid}</h2><p style="font-family:Arial;font-size:10pt;color:#333"><i>${p.text}</i></p><table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-family:Arial;font-size:10pt;width:100%"><tr style="background:#EEF2F5"><th align="left">ID</th><th align="left">Type</th><th align="left">Derived requirement</th><th align="left">Rationale</th></tr>${byP[pid].map((d) => `<tr><td>${d.id}</td><td>${d.type}</td><td>${exportText(d)}</td><td>${d.rationale}</td></tr>`).join("")}</table><br>`;
       });
       const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body style="font-family:Arial"><h1 style="font-size:16pt">Derived Requirements Report</h1><p style="font-size:9pt;color:#666">ThreadWire · Derivation Assistant · ${accepted.length} requirements · ${new Date().toLocaleDateString()}</p>${body}</body></html>`;
       download("derived_requirements.doc", html, "application/msword"); toast(`Exported ${accepted.length} to Word`);
@@ -974,7 +974,7 @@ function DerivationAgent({ toast }) {
                 <div className="wb-mono" style={{ fontSize: 11, color: "var(--faint)" }}>{feedLoaded ? "project SENTINEL · module: System Requirements · " + parents.length + " items pulled" : "authenticate to pull the System Requirements module"}</div>
               </div>
               <button className={`tf-btn ${feedLoaded ? "tf-btn-ghost" : "tf-btn-primary"}`} style={{ padding: "7px 12px", fontSize: 12.5 }} onClick={loadFeed}>{feedLoaded ? "Refresh feed" : "Connect & pull"}</button>
-              <span className="wb-stub"><Sparkles size={11} /> seam · stubbed</span>
+              <span className="wb-stub"><MessageSquareText size={11} /> seam · stubbed</span>
             </div></div>
           )}
           {src === "upload" && (
@@ -1025,7 +1025,7 @@ function DerivationAgent({ toast }) {
 
           {awaitingContext ? (
             <div className="wb-ctx">
-              <div className="h"><div className="wb-ai-badge"><Sparkles size={16} /></div>
+              <div className="h"><div className="wb-ai-badge"><MessageSquareText size={16} /></div>
                 <div><h3>ThreadWire needs a little context first</h3><p>These answers ground the derivations for your {selectedParents.length} selected parent(s). Sensible defaults are prefilled — adjust if needed.</p></div>
               </div>
               <div className="b">
@@ -1033,11 +1033,11 @@ function DerivationAgent({ toast }) {
                   <div key={q.key} className="wb-cq">
                     <label>{q.label}<span className="why">— {q.why}</span></label>
                     <input value={context[q.key] != null ? context[q.key] : q.def} onChange={(e) => setContext((c) => ({ ...c, [q.key]: e.target.value }))} />
-                    <div className="trig"><Sparkles size={11} /> {q.trig}</div>
+                    <div className="trig"><MessageSquareText size={11} /> {q.trig}</div>
                   </div>
                 ))}
                 <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-                  <button className="tf-btn tf-btn-primary" onClick={runDerivation}><Sparkles size={15} /> Derive with this context <ArrowRight size={15} /></button>
+                  <button className="tf-btn tf-btn-primary" onClick={runDerivation}><MessageSquareText size={15} /> Derive with this context <ArrowRight size={15} /></button>
                   <button className="tf-btn tf-btn-ghost" onClick={() => setAwaitingContext(false)}>Back to selection</button>
                 </div>
               </div>
@@ -1046,7 +1046,7 @@ function DerivationAgent({ toast }) {
             <div className="wb-actionbar">
               <div className="sum">{selectedParents.length ? <>Deriving from <b>{selectedParents.length} parent requirement(s)</b></> : "Select at least one parent requirement to derive."}</div>
               <div style={{ flex: 1 }} />
-              <button className="tf-btn tf-btn-primary" disabled={!selectedParents.length} onClick={startDerive}><Sparkles size={15} /> Derive requirements <ArrowRight size={15} /></button>
+              <button className="tf-btn tf-btn-primary" disabled={!selectedParents.length} onClick={startDerive}><MessageSquareText size={15} /> Derive requirements <ArrowRight size={15} /></button>
             </div>
           )}
         </>
@@ -1389,7 +1389,7 @@ function TestGenAgent({ toast }) {
                 <div className="wb-mono" style={{ fontSize: 11, color: "var(--faint)" }}>{feedLoaded ? "project SENTINEL · module: Software Requirements · " + reqs.length + " items pulled" : "authenticate to pull the Software Requirements module"}</div>
               </div>
               <button className={`tf-btn ${feedLoaded ? "tf-btn-ghost" : "tf-btn-primary"}`} style={{ padding: "7px 12px", fontSize: 12.5 }} onClick={loadFeed}>{feedLoaded ? "Refresh feed" : "Connect & pull"}</button>
-              <span className="wb-stub"><Sparkles size={11} /> seam · stubbed</span>
+              <span className="wb-stub"><MessageSquareText size={11} /> seam · stubbed</span>
             </div></div>
           )}
           {src === "upload" && (
@@ -1436,7 +1436,7 @@ function TestGenAgent({ toast }) {
           <div className="wb-actionbar">
             <div className="sum">{selectedReqs.length ? <>Generating from <b>{selectedReqs.length} requirement(s)</b></> : "Select at least one requirement to generate test cases."}</div>
             <div style={{ flex: 1 }} />
-            <button className="tf-btn tf-btn-primary" disabled={!selectedReqs.length} onClick={runGen}><Sparkles size={15} /> Generate test cases <ArrowRight size={15} /></button>
+            <button className="tf-btn tf-btn-primary" disabled={!selectedReqs.length} onClick={runGen}><MessageSquareText size={15} /> Generate test cases <ArrowRight size={15} /></button>
           </div>
         </>
       ))}
@@ -1561,7 +1561,7 @@ function CredsModal({ title, subtitle, toolOptions, confirmLabel, onClose, onCon
           <div className="wb-field"><label>Tool & module</label><select value={tool} onChange={(e) => setTool(e.target.value)}>{toolOptions.map((t) => <option key={t}>{t}</option>)}</select></div>
           <div className="wb-field"><label>Username</label><input value={user} onChange={(e) => setUser(e.target.value)} placeholder="you@org.mil" /></div>
           <div className="wb-field"><label>API token</label><input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="••••••••••••••••" /></div>
-          <div className="wb-note">Items are created and <b>authored as you</b> in the selected tool. <span className="wb-stub"><Sparkles size={11} /> integration seam · stubbed in this build</span></div>
+          <div className="wb-note">Items are created and <b>authored as you</b> in the selected tool. <span className="wb-stub"><MessageSquareText size={11} /> integration seam · stubbed in this build</span></div>
         </div>
         <div style={{ padding: "14px 22px", borderTop: "1px solid var(--line)", display: "flex", gap: 10, justifyContent: "flex-end", background: "var(--panel2)" }}>
           <button className="tf-btn tf-btn-ghost" onClick={onClose}>Cancel</button>
@@ -1678,9 +1678,9 @@ function CDRLDrafterAgent({ toast }) {
   function exportWord() {
     if (!doc) return;
     const logoHtml = (doc.logos || []).map((l) => `<img src="${l.dataUrl}" style="max-height:64px;margin:0 14px 6px 0" />`).join("");
-    const secHtml = doc.sections.map((s) => `<h2 style="font-family:Arial;font-size:12.5pt;color:#1B2E8C;margin:14px 0 4px">${s.heading}</h2><p style="font-family:Arial;font-size:10.5pt;color:#222;line-height:1.5;white-space:pre-wrap">${(s.content || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("");
+    const secHtml = doc.sections.map((s) => `<h2 style="font-family:Arial;font-size:12.5pt;color:#075E55;margin:14px 0 4px">${s.heading}</h2><p style="font-family:Arial;font-size:10.5pt;color:#222;line-height:1.5;white-space:pre-wrap">${(s.content || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("");
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body style="font-family:Arial">
-      <div style="text-align:center;border-bottom:2px solid #1B2E8C;padding-bottom:10px;margin-bottom:14px">${logoHtml}<div style="font-family:Arial;font-size:16pt;font-weight:bold;color:#15222D">${doc.title}</div>
+      <div style="text-align:center;border-bottom:2px solid #075E55;padding-bottom:10px;margin-bottom:14px">${logoHtml}<div style="font-family:Arial;font-size:16pt;font-weight:bold;color:#15222D">${doc.title}</div>
       <div style="font-family:Arial;font-size:9.5pt;color:#666">Format: ${doc.did} · Program: ${program} · ${item} · ${new Date().toLocaleDateString()}</div></div>
       ${secHtml}
       <p style="font-family:Arial;font-size:8pt;color:#999;margin-top:20px">Generated by ThreadWire · AI Workbench · CDRL Drafter — review before submission.</p></body></html>`;
@@ -1756,7 +1756,7 @@ function CDRLDrafterAgent({ toast }) {
               <div className="wb-netfolder">
                 <FolderOpen size={16} color="var(--faint)" />
                 <input value={netFolder} onChange={(e) => setNetFolder(e.target.value)} placeholder="\\\\fileserver\\programs\\SENTINEL\\technical-data" />
-                <span className="wb-stub"><Sparkles size={11} /> indexed server-side · seam · stubbed</span>
+                <span className="wb-stub"><MessageSquareText size={11} /> indexed server-side · seam · stubbed</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
                 <div className="wb-field" style={{ margin: 0 }}><label>Program</label><input value={program} onChange={(e) => setProgram(e.target.value)} /></div>
@@ -1770,7 +1770,7 @@ function CDRLDrafterAgent({ toast }) {
           <div className="wb-actionbar">
             <div className="sum">{!hasFormat ? "Provide a format template to follow." : !hasContext ? "Add project technical data (upload, paste, or a folder) to populate the draft." : <><b>Ready.</b> Draft the CDRL in the provided format.</>}</div>
             <div style={{ flex: 1 }} />
-            <button className="tf-btn tf-btn-primary" disabled={!hasFormat} onClick={runDraft}><Sparkles size={15} /> Draft CDRL <ArrowRight size={15} /></button>
+            <button className="tf-btn tf-btn-primary" disabled={!hasFormat} onClick={runDraft}><MessageSquareText size={15} /> Draft CDRL <ArrowRight size={15} /></button>
           </div>
         </>
       ))}

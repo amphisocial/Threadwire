@@ -21,15 +21,15 @@ const api = async (url, options = {}) => {
 const input = {
   width: "100%", border: "1px solid #C6D2E0", borderRadius: 9,
   padding: "9px 11px", background: "#fff", color: "#15222D",
-  font: "12px 'IBM Plex Mono',monospace", outline: "none",
+  font: "12px 'Inter',system-ui,sans-serif", outline: "none",
 };
 const button = (primary = false) => ({
   border: primary ? "none" : "1px solid #C6D2E0", borderRadius: 9,
   padding: "8px 11px",
-  background: primary ? "linear-gradient(180deg,#2A46C4,#1B2E8C)" : "#fff",
+  background: primary ? "#13233A" : "#fff",
   color: primary ? "#fff" : "#29404E", cursor: "pointer",
   display: "inline-flex", alignItems: "center", justifyContent: "center",
-  gap: 7, font: "600 11px 'IBM Plex Mono',monospace",
+  gap: 7, font: "600 11px 'Inter',system-ui,sans-serif",
 });
 const card = {
   background: "#fff", border: "1px solid #DCE3EC", borderRadius: 12,
@@ -65,7 +65,7 @@ function ArtifactPanel({ saved, onLoadExploration, onLoadList, onDelete, onClose
       boxShadow: "0 18px 55px rgba(21,34,45,.22)",
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <FolderOpen size={16} color="#2A46C4" /><b>Saved explorations and lists</b>
+        <FolderOpen size={16} color="#0B7A6E" /><b>Saved explorations and lists</b>
         <button onClick={onClose} style={{ marginLeft: "auto", border: 0, background: "none", cursor: "pointer" }}><X size={15} /></button>
       </div>
       <div style={{ marginTop: 12, color: "#687F8E", font: "10px monospace" }}>EXPLORATIONS</div>
@@ -453,8 +453,8 @@ export default function AdvancedObjectExplorer({
         display: "flex", flexDirection: "column", overflow: "hidden", position: "relative",
       }}>
         <header style={{ padding: "13px 16px", borderBottom: "1px solid #DCE3EC", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", color: "#fff", background: activeEntity.color || "#2A46C4" }}><Database size={19} /></div>
-          <div><div style={{ font: "800 20px 'Bricolage Grotesque',sans-serif" }}>{activeEntity.label} Object Explorer</div>
+          <div style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", color: "#fff", background: activeEntity.color || "#0B7A6E" }}><Database size={19} /></div>
+          <div><div style={{ font: "800 20px 'Inter',system-ui,sans-serif" }}>{activeEntity.label} Object Explorer</div>
             <div style={{ color: meta.scanCapped ? "#B27C12" : "#687F8E", font: "10px monospace" }}>{meta.returned ?? rows.length} shown · {meta.matched ?? rows.length} matching · {meta.total ?? activeEntity.count} total · org_id scoped{meta.scanCapped ? ` · first ${meta.scanLimit} scanned` : ""}</div>
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", position: "relative" }}>
@@ -489,7 +489,7 @@ export default function AdvancedObjectExplorer({
         </div>
 
         {showFilters && <div style={{ padding: 12, borderBottom: "1px solid #DCE3EC", background: "#F5F8FC" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Filter size={15} color="#2A46C4" /><b>Filter builder</b>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Filter size={15} color="#0B7A6E" /><b>Filter builder</b>
             <select value={match} onChange={(event) => setMatch(event.target.value)} style={{ ...input, width: 160, marginLeft: "auto" }}><option value="all">Match all filters</option><option value="any">Match any filter</option></select>
             <button onClick={addFilter} style={button()}><Plus size={14} />Add filter</button>
             <button onClick={() => runQuery()} style={button(true)}>Apply filters</button>
@@ -506,7 +506,7 @@ export default function AdvancedObjectExplorer({
             {!filters.length && <div style={{ color: "#687F8E", fontSize: 12 }}>No property filters. Search still applies across the full object.</div>}
           </div>
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #DCE3EC" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Table2 size={15} color="#2A46C4" /><b>Multi-column sorting</b>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Table2 size={15} color="#0B7A6E" /><b>Multi-column sorting</b>
               <button onClick={() => setSorts((current) => [...current, { property: "objectKey", direction: "asc" }])} style={{ ...button(), marginLeft: "auto" }}><Plus size={14} />Add sort</button>
             </div>
             <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
@@ -523,7 +523,7 @@ export default function AdvancedObjectExplorer({
         </div>}
 
         {showColumns && <div style={{ padding: 12, borderBottom: "1px solid #DCE3EC", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <Columns3 size={15} color="#2A46C4" /><b>Visible table columns</b>
+          <Columns3 size={15} color="#0B7A6E" /><b>Visible table columns</b>
           {propertyDefinitions.map((property) => {
             const active = visibleColumns.includes(property.propertyKey);
             return <button key={property.propertyKey} onClick={() => setVisibleColumns((current) => active ? current.filter((key) => key !== property.propertyKey) : [...current, property.propertyKey])} style={button(active)}>
@@ -545,8 +545,8 @@ export default function AdvancedObjectExplorer({
                 const active = activeObject?.objectKey === row.objectKey;
                 const selected = selectedKeys.has(row.objectKey);
                 const preview = propertyDefinitions.slice(0, 2).map((property) => `${property.label}: ${displayValue(objectValue(row, property.propertyKey))}`).join(" · ");
-                return <div key={row.objectKey} style={{ display: "grid", gridTemplateColumns: "28px 1fr", alignItems: "stretch", border: active ? `1px solid ${activeEntity.color}` : "1px solid transparent", borderRadius: 10, background: active ? "#EEF2FF" : "#fff" }}>
-                  <button onClick={() => toggleSelected(row.objectKey)} style={{ border: 0, background: "transparent", cursor: "pointer", color: selected ? "#2A46C4" : "#91A0AA" }}>{selected ? <CheckSquare size={15} /> : <Square size={15} />}</button>
+                return <div key={row.objectKey} style={{ display: "grid", gridTemplateColumns: "28px 1fr", alignItems: "stretch", border: active ? `1px solid ${activeEntity.color}` : "1px solid transparent", borderRadius: 10, background: active ? "#E7F2F0" : "#fff" }}>
+                  <button onClick={() => toggleSelected(row.objectKey)} style={{ border: 0, background: "transparent", cursor: "pointer", color: selected ? "#0B7A6E" : "#91A0AA" }}>{selected ? <CheckSquare size={15} /> : <Square size={15} />}</button>
                   <button onClick={() => selectObject(row)} style={{ border: 0, background: "transparent", textAlign: "left", padding: "9px 9px 9px 2px", cursor: "pointer", color: "#15222D" }}>
                     <div style={{ display: "flex", gap: 7 }}><b style={{ fontSize: 12 }}>{row.objectKey}</b><span style={{ marginLeft: "auto", color: "#8093A0", font: "9px monospace" }}>{index + 1}</span></div>
                     <div style={{ marginTop: 4, color: "#687F8E", font: "9px monospace", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{preview}</div>
@@ -561,8 +561,8 @@ export default function AdvancedObjectExplorer({
                   <th style={{ padding: 9, textAlign: "left", borderBottom: "1px solid #DCE3EC", whiteSpace: "nowrap" }}>Object key</th>
                   {activeColumns.map((key) => <th key={key} style={{ padding: 9, textAlign: "left", borderBottom: "1px solid #DCE3EC", whiteSpace: "nowrap" }}>{propertyDefinitions.find((property) => property.propertyKey === key)?.label || labelize(key)}</th>)}
                 </tr></thead>
-                <tbody>{rows.map((row) => <tr key={row.objectKey} onClick={() => selectObject(row)} style={{ cursor: "pointer", background: activeObject?.objectKey === row.objectKey ? "#EEF2FF" : "#fff" }}>
-                  <td onClick={(event) => { event.stopPropagation(); toggleSelected(row.objectKey); }} style={{ padding: 9, borderBottom: "1px solid #EEF2F7" }}>{selectedKeys.has(row.objectKey) ? <CheckSquare size={15} color="#2A46C4" /> : <Square size={15} color="#91A0AA" />}</td>
+                <tbody>{rows.map((row) => <tr key={row.objectKey} onClick={() => selectObject(row)} style={{ cursor: "pointer", background: activeObject?.objectKey === row.objectKey ? "#E7F2F0" : "#fff" }}>
+                  <td onClick={(event) => { event.stopPropagation(); toggleSelected(row.objectKey); }} style={{ padding: 9, borderBottom: "1px solid #EEF2F7" }}>{selectedKeys.has(row.objectKey) ? <CheckSquare size={15} color="#0B7A6E" /> : <Square size={15} color="#91A0AA" />}</td>
                   <td style={{ padding: 9, borderBottom: "1px solid #EEF2F7", fontWeight: 700, whiteSpace: "nowrap" }}>{row.objectKey}</td>
                   {activeColumns.map((key) => <td key={key} style={{ padding: 9, borderBottom: "1px solid #EEF2F7", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayValue(objectValue(row, key))}</td>)}
                 </tr>)}</tbody>
@@ -574,7 +574,7 @@ export default function AdvancedObjectExplorer({
           <section style={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
             {!activeObject ? <div style={{ flex: 1, display: "grid", placeItems: "center", color: "#687F8E" }}>Select an object.</div> : <>
               <div style={{ padding: "12px 15px", borderBottom: "1px solid #DCE3EC", display: "flex", alignItems: "center", gap: 8 }}>
-                <div><div style={{ color: "#687F8E", font: "9px monospace" }}>{activeEntity.label} / object</div><div style={{ font: "800 18px 'Bricolage Grotesque',sans-serif" }}>{activeObject.objectKey}</div></div>
+                <div><div style={{ color: "#687F8E", font: "9px monospace" }}>{activeEntity.label} / object</div><div style={{ font: "800 18px 'Inter',system-ui,sans-serif" }}>{activeObject.objectKey}</div></div>
                 <span style={{ marginLeft: "auto", color: "#687F8E", font: "10px monospace" }}>{currentIndex + 1} of {rows.length}</span>
                 <button disabled={currentIndex <= 0} onClick={() => navigate(-1)} style={{ ...button(), padding: "7px 8px" }}><ChevronLeft size={14} />Prev</button>
                 <button disabled={currentIndex < 0 || currentIndex >= rows.length - 1} onClick={() => navigate(1)} style={{ ...button(), padding: "7px 8px" }}>Next<ChevronRight size={14} /></button>
@@ -590,8 +590,8 @@ export default function AdvancedObjectExplorer({
                   {activeEntity.sourceKind === "custom" && canWrite && <div style={{ marginBottom: 10, display: "flex", justifyContent: "flex-end", gap: 7 }}>{editMode ? <><button onClick={() => setEditMode(false)} style={button()}>Cancel</button><button onClick={saveCustomObject} style={button(true)}><Save size={14} />Save custom properties</button></> : <><button onClick={startEdit} style={button()}><Pencil size={14} />Edit custom object</button><button onClick={() => deleteCustomObjects([activeObject.objectKey])} style={{ ...button(), color: "#AC3247" }}><Trash2 size={14} />Delete object</button></>}</div>}
                   {editMode ? <textarea value={editJson} onChange={(event) => setEditJson(event.target.value)} style={{ ...input, minHeight: 360, fontSize: 12 }} /> :
                   <div className="oe-props">{propertyDefinitions.map((property) => <div key={property.propertyKey} style={{ ...card, padding: 11 }}>
-                    <div style={{ display: "flex", gap: 7 }}><b style={{ fontSize: 12 }}>{property.label}</b>{property.isKey && <span style={{ marginLeft: "auto", color: "#2A46C4", font: "9px monospace" }}>KEY</span>}</div>
-                    <div style={{ marginTop: 7, font: "11px 'IBM Plex Mono',monospace", whiteSpace: typeof objectValue(activeObject, property.propertyKey) === "object" ? "pre-wrap" : "normal", overflowWrap: "anywhere" }}>{displayValue(objectValue(activeObject, property.propertyKey))}</div>
+                    <div style={{ display: "flex", gap: 7 }}><b style={{ fontSize: 12 }}>{property.label}</b>{property.isKey && <span style={{ marginLeft: "auto", color: "#0B7A6E", font: "9px monospace" }}>KEY</span>}</div>
+                    <div style={{ marginTop: 7, font: "11px 'Inter',system-ui,sans-serif", whiteSpace: typeof objectValue(activeObject, property.propertyKey) === "object" ? "pre-wrap" : "normal", overflowWrap: "anywhere" }}>{displayValue(objectValue(activeObject, property.propertyKey))}</div>
                     <div style={{ marginTop: 7, color: "#8093A0", font: "9px monospace" }}>{property.dataType} · {property.sourceColumn || property.propertyKey}</div>
                   </div>)}</div>}
                 </>}
@@ -603,11 +603,11 @@ export default function AdvancedObjectExplorer({
                   </div>)}
                 </div>}
                 {tab === "linked" && <div style={{ display: "grid", gap: 10 }}>
-                  <div style={{ ...card, padding: 12, display: "flex", alignItems: "center", gap: 8 }}><Network size={15} color="#2A46C4" /><div><b>Live linked objects</b><div style={{ color: "#687F8E", fontSize: 11 }}>Click a linked record to continue browsing without leaving Object Explorer.</div></div><button onClick={loadLinked} style={{ ...button(), marginLeft: "auto" }}>Refresh</button></div>
+                  <div style={{ ...card, padding: 12, display: "flex", alignItems: "center", gap: 8 }}><Network size={15} color="#0B7A6E" /><div><b>Live linked objects</b><div style={{ color: "#687F8E", fontSize: 11 }}>Click a linked record to continue browsing without leaving Object Explorer.</div></div><button onClick={loadLinked} style={{ ...button(), marginLeft: "auto" }}>Refresh</button></div>
                   {linkedBusy && <div style={{ padding: 24, textAlign: "center" }}><Loader2 className="spin" /></div>}
                   {!linkedBusy && (linked?.groups || []).map((group) => {
                     const linkedEntity = entities.find((item) => item.entityKey === group.entityKey);
-                    return <div key={group.entityKey} style={{ ...card, padding: 12 }}><div style={{ display: "flex", gap: 7, alignItems: "center" }}><Link2 size={14} color={linkedEntity?.color || "#2A46C4"} /><b>{linkedEntity?.label || labelize(group.entityKey)}</b><span style={{ marginLeft: "auto", font: "9px monospace", color: "#687F8E" }}>{group.objects.length}</span></div>
+                    return <div key={group.entityKey} style={{ ...card, padding: 12 }}><div style={{ display: "flex", gap: 7, alignItems: "center" }}><Link2 size={14} color={linkedEntity?.color || "#0B7A6E"} /><b>{linkedEntity?.label || labelize(group.entityKey)}</b><span style={{ marginLeft: "auto", font: "9px monospace", color: "#687F8E" }}>{group.objects.length}</span></div>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 7, marginTop: 8 }}>{group.objects.map((node) => <button key={node.id} onClick={() => openLinkedObject(group.entityKey, node)} style={{ ...button(), justifyContent: "flex-start", textAlign: "left" }}>{node.label || node.objectKey}</button>)}</div>
                     </div>;
                   })}
@@ -635,7 +635,7 @@ export default function AdvancedObjectExplorer({
 
         {saveDialog && <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "rgba(21,34,45,.48)", display: "grid", placeItems: "center", padding: 18 }}>
           <div style={{ width: "min(480px,100%)", ...card, padding: 18, boxShadow: "0 24px 70px rgba(21,34,45,.3)" }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>{saveDialog === "exploration" ? <Save size={17} color="#2A46C4" /> : <ListChecks size={17} color="#2A46C4" />}<b>{saveDialog === "exploration" ? "Save current exploration" : "Save object list"}</b><button onClick={() => setSaveDialog(null)} style={{ marginLeft: "auto", border: 0, background: "none", cursor: "pointer" }}><X size={16} /></button></div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>{saveDialog === "exploration" ? <Save size={17} color="#0B7A6E" /> : <ListChecks size={17} color="#0B7A6E" />}<b>{saveDialog === "exploration" ? "Save current exploration" : "Save object list"}</b><button onClick={() => setSaveDialog(null)} style={{ marginLeft: "auto", border: 0, background: "none", cursor: "pointer" }}><X size={16} /></button></div>
             <input autoFocus value={saveName} onChange={(event) => setSaveName(event.target.value)} placeholder={saveDialog === "exploration" ? "e.g. Northeast customers with open orders" : "e.g. Priority customer review list"} style={{ ...input, marginTop: 14 }} />
             <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 12 }}><input type="checkbox" checked={saveShared} onChange={(event) => setSaveShared(event.target.checked)} />Share with this organization</label>
             <div style={{ marginTop: 8, color: "#687F8E", fontSize: 11 }}>{saveDialog === "exploration" ? "Saves filters, search, sorting, columns and view mode—not a copy of the operational data." : `Saves ${selectedKeys.size || rows.length} object keys. Values remain live in their source tables.`}</div>

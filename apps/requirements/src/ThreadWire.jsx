@@ -10,7 +10,7 @@ import {
 } from "recharts";
 import {
   Cpu, FileText, GitBranch, Workflow, ArrowRight, ArrowLeft, Activity,
-  ShieldCheck, Boxes, ScrollText, Plug, Sparkles, Lock, Upload, Database,
+  ShieldCheck, Boxes, ScrollText, Plug, MessageSquareText, Lock, Upload, Database,
   CircleDot, Send, Bot, AlertTriangle, CheckCircle2, Clock, Gauge,
   Wrench, PackageSearch, FileSpreadsheet, Link2, Layers, Zap, TrendingUp,
   Minus, Trash2, Calculator, SlidersHorizontal, DollarSign, Factory, ChevronDown,
@@ -151,79 +151,69 @@ function entitled(user, productKey) {
 /* ----------------------------- styles ----------------------------------- */
 const Styles = () => (
   <style>{`
-    @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
     .tf {
-      /* Blue & white professional theme */
-      --bg:#F4F6FA; --bg2:#EEF2F7; --panel:#FFFFFF; --panel2:#F5F8FC;
-      --line:#DCE3EC; --line2:#C6D2E0;
-      --ink:#15222D; --muted:#47606F; --faint:#8093A0;
-      --inset:#EEF2F7;
-      /* accent (was amber) — now the brand blue so all accents re-theme automatically */
-      --amber:#2A46C4; --amber-d:#1B2E8C;
-      --thread:#3E6FE0; --thread-d:#1B2E8C;
-      --green:#12784E; --red:#AC3247; --yellow:#B27C12; --blue:#2A46C4;
-      --disp:'Bricolage Grotesque',sans-serif;
-      --body:'Inter',sans-serif;
-      --mono:'IBM Plex Mono',monospace;
+      /* Threadwire palette, from the brand ads: deep navy, one teal accent, quiet greys */
+      --bg:#F6F7F9; --bg2:#EEF1F4; --panel:#FFFFFF; --panel2:#F8F9FB;
+      --line:#E2E6EB; --line2:#CDD4DC;
+      --ink:#13233A; --muted:#4A5868; --faint:#7D8896;
+      --inset:#EEF1F4;
+      --navy:#13233A; --navy-2:#1E3350;
+      /* --amber is the historical name of the main accent: now Threadwire teal */
+      --amber:#0B7A6E; --amber-d:#075E55;
+      --thread:#2F6690; --thread-d:#214D6E;
+      --green:#1E7A4C; --red:#B4363F; --yellow:#A8741A; --blue:#2F6690;
+      --disp:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+      --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+      /* data labels and figures use the same face with tabular numbers, not a code font */
+      --mono:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
       color:var(--ink); font-family:var(--body);
-      background:
-        radial-gradient(900px 500px at 85% -10%, rgba(42,70,196,.06), transparent 60%),
-        radial-gradient(800px 600px at 0% 110%, rgba(62,111,224,.05), transparent 55%),
-        var(--bg);
-      min-height:100vh; letter-spacing:.1px;
+      font-feature-settings:'cv11','ss01';
+      background:var(--bg);
+      min-height:100vh;
+      -webkit-font-smoothing:antialiased;
     }
     .tf *{box-sizing:border-box}
-    .tf-grid-bg{
-      background-image:linear-gradient(rgba(42,70,196,.06) 1px,transparent 1px),
-                       linear-gradient(90deg,rgba(42,70,196,.06) 1px,transparent 1px);
-      background-size:46px 46px;
-    }
-    .tf-disp{font-family:var(--disp);letter-spacing:-.02em;line-height:1.02;color:var(--ink)}
-    .tf-mono{font-family:var(--mono);color:var(--muted)}
-    .tf-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--amber)}
-    .tf-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(21,34,45,.04),0 4px 16px rgba(21,34,45,.04)}
-    .tf-chip{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:var(--muted);background:var(--panel2)}
-    .tf-btn{font-family:var(--mono);font-size:13px;font-weight:600;border-radius:10px;padding:10px 16px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;transition:.16s;display:inline-flex;align-items:center;gap:8px}
-    .tf-btn:hover{border-color:var(--amber);color:var(--amber);transform:translateY(-1px)}
-    .tf-btn-primary{background:linear-gradient(180deg,var(--amber),var(--amber-d));border-color:transparent;color:#fff;font-weight:700}
-    .tf-btn-primary:hover{filter:brightness(1.06);color:#fff}
-    .tf-btn-ghost{background:transparent;border-color:var(--line2);color:var(--muted)}
-    .tf-btn-ghost:hover{color:var(--ink);border-color:var(--amber)}
-    .tf-link{cursor:pointer;color:var(--muted);transition:.15s;font-family:var(--mono);font-size:13px}
-    .tf-link:hover{color:var(--amber)}
-    .tf-tile{position:relative;overflow:hidden;cursor:pointer;transition:.2s;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(21,34,45,.04),0 4px 16px rgba(21,34,45,.04)}
-    .tf-tile:hover{transform:translateY(-4px);border-color:var(--amber);box-shadow:0 24px 60px -28px rgba(42,70,196,.45)}
-    .tf-tile:hover .tf-tile-arrow{transform:translateX(4px);color:var(--amber)}
-    .tf-tile-glow{position:absolute;inset:auto -40px -60px auto;width:200px;height:200px;border-radius:50%;filter:blur(40px);opacity:.12}
+    .tf-grid-bg{background:var(--panel)}
+    .tf-disp{font-family:var(--disp);font-weight:700 !important;letter-spacing:-.022em;line-height:1.12;color:var(--ink)}
+    .tf-mono{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+    .tf-eyebrow{font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--amber)}
+    .tf-panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(19,35,58,.04)}
+    .tf-chip{font-family:var(--body);font-size:12px;font-weight:500;border:1px solid var(--line);border-radius:6px;padding:3px 9px;color:var(--muted);background:var(--panel)}
+    .tf-btn{font-family:var(--body);font-size:14px;font-weight:600;border-radius:6px;padding:9px 16px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;transition:background-color .12s,border-color .12s,color .12s;display:inline-flex;align-items:center;gap:8px;line-height:1.3}
+    .tf-btn:hover{border-color:var(--ink);color:var(--ink)}
+    .tf-btn:focus-visible,.tf-link:focus-visible,.tf-input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+    .tf-btn-primary{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+    .tf-btn-primary:hover{background:var(--navy-2);border-color:var(--navy-2);color:#fff}
+    .tf-btn-ghost{background:var(--panel);border-color:var(--line2);color:var(--ink)}
+    .tf-btn-ghost:hover{color:var(--ink);border-color:var(--ink)}
+    .tf-link{cursor:pointer;color:var(--muted);transition:color .12s;font-family:var(--body);font-size:14px}
+    .tf-link:hover{color:var(--ink)}
+    .tf-tile{position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s,box-shadow .15s;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(19,35,58,.04)}
+    .tf-tile:hover{border-color:var(--line2);box-shadow:0 4px 14px rgba(19,35,58,.07)}
+    .tf-tile-glow{display:none}
     .tf-row:hover{background:var(--panel2)}
-    .tf-input{font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;color:var(--ink);width:100%;outline:none}
-    .tf-input:focus{border-color:var(--amber);background:var(--panel)}
+    .tf-input{font-family:var(--body);font-size:14px;background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:9px 12px;color:var(--ink);width:100%;outline:none}
+    .tf-input:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(11,122,110,.12)}
     .tf-input::placeholder{color:var(--faint)}
-    .tf-fade{animation:tfIn .5s ease both}
-    .tf-stagger>*{animation:tfIn .5s ease both}
-    .tf-stagger>*:nth-child(1){animation-delay:.03s}
-    .tf-stagger>*:nth-child(2){animation-delay:.08s}
-    .tf-stagger>*:nth-child(3){animation-delay:.13s}
-    .tf-stagger>*:nth-child(4){animation-delay:.18s}
-    .tf-stagger>*:nth-child(5){animation-delay:.23s}
-    .tf-stagger>*:nth-child(6){animation-delay:.28s}
-    @keyframes tfIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-    @keyframes tfPulse{0%,100%{opacity:.4}50%{opacity:1}}
-    .tf-live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:tfPulse 1.4s infinite}
+    /* no entrance animations: content is simply there */
+    .tf-fade,.tf-stagger>*{animation:none}
+    @keyframes tfIn{from{opacity:0}to{opacity:1}}
+    .tf-live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block}
     .tf-scroll::-webkit-scrollbar{width:8px;height:8px}
     .tf-scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
-    .tf-thread-line{stroke:var(--thread);stroke-width:1.5;fill:none;stroke-dasharray:4 4;animation:tfDash 1.2s linear infinite}
-    @keyframes tfDash{to{stroke-dashoffset:-16}}
-    .tf-tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;padding:2px 8px;border-radius:6px;border:1px solid var(--line2)}
+    .tf-thread-line{stroke:var(--thread);stroke-width:1.5;fill:none;stroke-dasharray:4 4}
+    .tf-tag{font-family:var(--body);font-size:11.5px;font-weight:500;padding:2px 7px;border-radius:4px;border:1px solid transparent;white-space:nowrap}
 
-    /* nav link override — must be visible at rest */
-    .tf-nav .tf-link{color:var(--muted);font-size:13.5px}
+    /* nav links: readable at rest */
+    .tf-nav .tf-link{color:var(--muted);font-size:14px;font-weight:500}
     .tf-nav .tf-link:hover{color:var(--ink)}
 
-    /* body text defaults — ensure readability everywhere */
-    .tf p{color:var(--muted);line-height:1.65}
-    select.tf-input option{background:var(--panel2);color:var(--ink)}
+    /* body text */
+    .tf p{color:var(--muted);line-height:1.6}
+    select.tf-input option{background:var(--panel);color:var(--ink)}
+    @media (prefers-reduced-motion: reduce){.tf *{transition:none !important}}
   `}</style>
 );
 
@@ -266,13 +256,13 @@ function StatusDot({ tone }) {
 }
 function Tag({ children, tone = "muted" }) {
   const map = {
-    green: ["rgba(67,194,119,.12)", "var(--green)"],
-    red: ["rgba(240,86,58,.12)", "var(--red)"],
-    yellow: ["rgba(227,179,65,.12)", "var(--yellow)"],
-    blue: ["rgba(90,169,255,.12)", "var(--blue)"],
-    thread: ["rgba(72,214,200,.12)", "var(--thread)"],
-    amber: ["rgba(255,138,61,.12)", "var(--amber)"],
-    muted: ["rgba(141,159,181,.10)", "var(--muted)"],
+    green: ["#E6F2EC", "var(--green)"],
+    red: ["#F8E8E9", "var(--red)"],
+    yellow: ["#F7EEDD", "var(--yellow)"],
+    blue: ["#E7EEF5", "var(--blue)"],
+    thread: ["#E7EEF5", "var(--thread)"],
+    amber: ["#E3F1EF", "var(--amber)"],
+    muted: ["#EEF1F4", "var(--muted)"],
   };
   const [bg, fg] = map[tone] || map.muted;
   return <span className="tf-tag" style={{ background: bg, color: fg, borderColor: "transparent" }}>{children}</span>;
@@ -481,7 +471,7 @@ function ProductSwitcher({ user, productCtx, onContact }) {
       </button>
       {open && (
         <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 300, background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 13, boxShadow: "0 16px 44px rgba(21,34,45,.16)", padding: 8, zIndex: 60 }}>
-          <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--faint)", padding: "6px 10px 8px" }}>Your subscriptions</div>
+          <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)", padding: "6px 10px 8px" }}>Your subscriptions</div>
           {PRODUCT_ORDER.map((k) => {
             const p = PRODUCTS[k];
             const has = entitled(user, k);
@@ -551,12 +541,12 @@ function TopNav({ route, go, tier, onContact, loggedIn, user, productCtx }) {
     <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(255,255,255,.82)", backdropFilter: "blur(10px)", borderBottom: "1px solid var(--line)" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "14px 22px", display: "flex", alignItems: "center", gap: 20 }}>
         <div onClick={onLogo} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-          <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,var(--amber),var(--thread))", display: "grid", placeItems: "center" }}>
-            <Workflow size={17} color="#0a0e15" strokeWidth={2.4} />
+          <div style={{ width: 30, height: 30, borderRadius: 9, background: "var(--navy)", display: "grid", placeItems: "center" }}>
+            <Workflow size={17} color="#fff" strokeWidth={2.4} />
           </div>
           <div>
             <span className="tf-disp" style={{ fontWeight: 800, fontSize: 19 }}>{BRAND}</span>
-            <span className="tf-mono" style={{ fontSize: 9, color: "var(--amber)", display: "block", letterSpacing: ".12em", textTransform: "uppercase", lineHeight: 1, marginTop: 1 }}>{productLabel}</span>
+            <span className="tf-mono" style={{ fontSize: 9, color: "var(--amber)", display: "block", letterSpacing: ".04em", textTransform: "uppercase", lineHeight: 1, marginTop: 1 }}>{productLabel}</span>
           </div>
         </div>
         {loggedIn && <ProductSwitcher user={user} productCtx={productCtx} onContact={onContact} />}
@@ -589,8 +579,9 @@ function TopNav({ route, go, tier, onContact, loggedIn, user, productCtx }) {
           )}
         </div>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
-          <span className="tf-chip" style={{ color: tier === "paid" ? "var(--amber)" : "var(--muted)" }}>
-            {tier === "paid" ? "● Connected" : "○ Sample data"}
+          <span className="tf-chip" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: tier === "paid" ? "var(--ink)" : "var(--muted)" }}>
+            <span style={{ width: 6, height: 6, borderRadius: 99, background: tier === "paid" ? "var(--green)" : "var(--faint)" }} />
+            {tier === "paid" ? "Connected" : "Sample data"}
           </span>
           {!loggedIn && (IS_MARKETING_BUILD
             ? <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={onContact}>Request a diagnostic</button>
@@ -624,12 +615,12 @@ function PageHead({ icon: Icon, eyebrow, title, sub, tier, setTier, children }) 
 function TierToggle({ tier, setTier }) {
   return (
     <div style={{ display: "inline-flex", background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 12, padding: 4 }}>
-      {[["free", "Free · Sample", Sparkles], ["paid", "Connected · Live", Plug]].map(([k, l, I]) => (
+      {[["free", "Free · Sample", Database], ["paid", "Connected · Live", Plug]].map(([k, l, I]) => (
         <button key={k} onClick={() => setTier(k)} className="tf-mono"
           style={{
             display: "flex", alignItems: "center", gap: 7, fontSize: 12.5, fontWeight: 600, cursor: "pointer",
             border: "none", borderRadius: 9, padding: "8px 14px",
-            background: tier === k ? (k === "paid" ? "linear-gradient(180deg,var(--amber),var(--amber-d))" : "var(--panel2)") : "transparent",
+            background: tier === k ? (k === "paid" ? "var(--navy)" : "var(--panel2)") : "transparent",
             color: tier === k ? (k === "paid" ? "#fff" : "var(--ink)") : "var(--faint)",
           }}>
           <I size={14} /> {l}
@@ -944,11 +935,11 @@ function DockedAssistant({ route, chat, update, open, setOpen, botCtx, snapshot,
           position: "fixed", bottom: 22, right: 22, zIndex: 60, cursor: "pointer",
           display: "flex", alignItems: "center", gap: 10, padding: "12px 18px 12px 12px",
           borderRadius: 999, border: "1px solid var(--line2)",
-          background: "linear-gradient(180deg,var(--panel),var(--bg2))",
+          background: "var(--panel)",
           boxShadow: "0 18px 50px -18px rgba(21,34,45,.28)", color: "var(--ink)",
         }}>
         <span style={{ width: 32, height: 32, borderRadius: 999, background: cfg.accent, display: "grid", placeItems: "center", position: "relative" }}>
-          <Bot size={18} color="#0a0e15" />
+          <Bot size={18} color="#fff" />
           {msgs.length > 0 && <span className="tf-live-dot" style={{ position: "absolute", top: -1, right: -1, border: "2px solid var(--panel)" }} />}
         </span>
         <span style={{ textAlign: "left", lineHeight: 1.1 }}>
@@ -966,13 +957,13 @@ function DockedAssistant({ route, chat, update, open, setOpen, botCtx, snapshot,
       width: "min(390px, calc(100vw - 32px))", height: "min(560px, calc(100vh - 110px))",
       display: "flex", flexDirection: "column", overflow: "hidden",
       borderRadius: 16, border: "1px solid var(--line2)",
-      background: "linear-gradient(180deg,var(--panel),var(--bg2))",
+      background: "var(--panel)",
       boxShadow: "0 30px 80px -24px rgba(21,34,45,.3)",
     }}>
       {/* header */}
       <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 9 }}>
         <div style={{ width: 28, height: 28, borderRadius: 8, background: cfg.accent, display: "grid", placeItems: "center" }}>
-          <Bot size={16} color="#0a0e15" />
+          <Bot size={16} color="#fff" />
         </div>
         <div style={{ lineHeight: 1.1 }}>
           <div style={{ fontWeight: 600, fontSize: 14 }}>{cfg.subject} AI</div>
@@ -1004,7 +995,7 @@ function DockedAssistant({ route, chat, update, open, setOpen, botCtx, snapshot,
       <div className="tf-scroll" style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 11 }}>
         {msgs.length === 0 && (
           <div style={{ color: "var(--faint)", textAlign: "center", marginTop: 22 }}>
-            <Sparkles size={22} color={cfg.accent} style={{ marginBottom: 8 }} />
+            <MessageSquareText size={22} color={cfg.accent} style={{ marginBottom: 8 }} />
             <div style={{ fontSize: 13, lineHeight: 1.5, padding: "0 8px" }}>{cfg.intro}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7, justifyContent: "center", marginTop: 14 }}>
               {cfg.suggestions.map((s) => (
@@ -1123,7 +1114,7 @@ function Home({ go, onContact }) {
                   <p.icon size={23} color={p.tone} />
                 </div>
                 <div>
-                  <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: p.tone }}>{p.tag}</div>
+                  <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase", color: p.tone }}>{p.tag}</div>
                   <div className="tf-disp" style={{ fontSize: 19, fontWeight: 800 }}>{p.name}</div>
                 </div>
               </div>
@@ -1136,7 +1127,7 @@ function Home({ go, onContact }) {
                 ))}
               </div>
               <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginBottom: 16 }}>
-                <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 4 }}>Answers</div>
+                <div className="tf-mono" style={{ fontSize: 9.5, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 4 }}>Answers</div>
                 <div style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45, fontStyle: "italic" }}>"{p.q}"</div>
               </div>
               <button className="tf-btn tf-btn-primary tf-tile-arrow" style={{ marginTop: "auto", justifyContent: "center" }} onClick={() => go(p.route)}>
@@ -1149,12 +1140,12 @@ function Home({ go, onContact }) {
         {/* THREAD — THE WHAT-IF ASSISTANT */}
         <div className="tf-panel" style={{ padding: 0, marginBottom: 20, overflow: "hidden", border: "1px solid var(--line2)" }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(280px,1.05fr)", gap: 0 }}>
-            <div style={{ padding: "26px 26px 24px", background: "linear-gradient(135deg,rgba(42,70,196,.06),rgba(62,111,224,.02))" }}>
+            <div style={{ padding: "26px 26px 24px", background: "var(--panel2)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 12 }}>
                 <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: "1px solid var(--thread)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                  <Sparkles size={20} color="var(--thread)" />
+                  <MessageSquareText size={20} color="var(--thread)" />
                 </div>
-                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--thread)" }}>The AI, built in</div>
+                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--thread)" }}>The AI, built in</div>
               </div>
               <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Meet Thread — the What-If assistant in every product</h2>
               <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
@@ -1171,7 +1162,7 @@ function Home({ go, onContact }) {
                 "Reassign this blocker — who owns recovery, and does the plan still hold?",
               ].map((ex) => (
                 <div key={ex} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "11px 13px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
-                  <Sparkles size={14} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <MessageSquareText size={14} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
                   <span style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45 }}>{ex}</span>
                 </div>
               ))}
@@ -1180,7 +1171,7 @@ function Home({ go, onContact }) {
         </div>
 
         {/* bundle / separate */}
-        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "linear-gradient(90deg,rgba(42,70,196,.05),rgba(62,111,224,.03))" }}>
+        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "var(--panel2)" }}>
           <Boxes size={18} color="var(--amber)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Run them together, or one at a time</div>
@@ -1193,7 +1184,7 @@ function Home({ go, onContact }) {
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 22px 0" }}>
 
         {/* ERP OVERLAY BANNER */}
-        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderColor: "var(--line2)", background: "linear-gradient(90deg,rgba(72,214,200,.06),rgba(255,138,61,.04))" }}>
+        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderColor: "var(--line2)", background: "var(--panel2)" }}>
           <Plug size={18} color="var(--thread)" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Complements your stack — doesn't replace it</div>
@@ -1273,8 +1264,8 @@ function Home({ go, onContact }) {
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 22px", display: "flex", alignItems: "flex-start", gap: 40, flexWrap: "wrap" }}>
           <div style={{ flex: "0 0 220px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: "linear-gradient(135deg,var(--amber),var(--thread))", display: "grid", placeItems: "center" }}>
-                <Workflow size={15} color="#0a0e15" strokeWidth={2.4} />
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: "var(--navy)", display: "grid", placeItems: "center" }}>
+                <Workflow size={15} color="#fff" strokeWidth={2.4} />
               </div>
               <span className="tf-disp" style={{ fontWeight: 800, fontSize: 17 }}>{BRAND}</span>
             </div>
@@ -1439,7 +1430,7 @@ function ProductPage({ productKey, go, onContact }) {
             <button className="tf-btn tf-btn-ghost" onClick={() => go("home")}>← All products</button>
           </div>
           <div style={{ marginTop: 14, fontSize: 13.5, color: "var(--muted)" }}>
-            Interested? <span className="tf-link" style={{ color: "var(--brand-ink,#1B2E8C)", fontWeight: 600, cursor: "pointer" }}
+            Interested? <span className="tf-link" style={{ color: "var(--brand-ink,#075E55)", fontWeight: 600, cursor: "pointer" }}
               onClick={() => { window.location.href = productUrl(productKey) + "?signup=1"; }}>
               Log in to unlock every feature →
             </span>
@@ -1469,12 +1460,12 @@ function ProductPage({ productKey, go, onContact }) {
         {/* AI ASSISTANT */}
         <div className="tf-panel" style={{ padding: 0, marginBottom: 56, overflow: "hidden", border: "1px solid var(--line2)" }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(280px,1.05fr)", gap: 0 }}>
-            <div style={{ padding: "28px 26px", background: "linear-gradient(135deg,rgba(42,70,196,.06),rgba(62,111,224,.02))" }}>
+            <div style={{ padding: "28px 26px", background: "var(--panel2)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 12 }}>
                 <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: `1px solid ${p.tone}`, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                  <Sparkles size={20} color={p.tone} />
+                  <MessageSquareText size={20} color={p.tone} />
                 </div>
-                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".16em", textTransform: "uppercase", color: p.tone }}>The AI assistant</div>
+                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase", color: p.tone }}>The AI assistant</div>
               </div>
               <h2 className="tf-disp" style={{ fontSize: 23, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>{c.assistant.name}</h2>
               <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{c.assistant.body}</p>
@@ -1482,7 +1473,7 @@ function ProductPage({ productKey, go, onContact }) {
             <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
               {c.assistant.examples.map((ex) => (
                 <div key={ex} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "11px 13px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
-                  <Sparkles size={14} color={p.tone} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <MessageSquareText size={14} color={p.tone} style={{ flexShrink: 0, marginTop: 2 }} />
                   <span style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45 }}>{ex}</span>
                 </div>
               ))}
@@ -1540,7 +1531,7 @@ function ProductPage({ productKey, go, onContact }) {
               </div>
             </>
           ) : (
-            <div className="tf-panel" style={{ padding: "28px 26px", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", background: "linear-gradient(90deg,rgba(42,70,196,.05),rgba(62,111,224,.03))" }}>
+            <div className="tf-panel" style={{ padding: "28px 26px", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", background: "var(--panel2)" }}>
               <div style={{ flex: 1, minWidth: 300 }}>
                 <h2 className="tf-disp" style={{ fontSize: 22, fontWeight: 800, margin: "0 0 8px" }}>Let's scope {p.short} to your team</h2>
                 <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: 0, maxWidth: 620 }}>
@@ -1788,7 +1779,7 @@ function ContractsPage({ tier, setTier }) {
               ))}
             </div>
             <button className="tf-btn tf-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={() => analyze(sel)} disabled={busy}>
-              <Sparkles size={15} /> {busy ? "Analyzing…" : "AI clause & obligation review"}
+              <MessageSquareText size={15} /> {busy ? "Analyzing…" : "AI clause & obligation review"}
             </button>
           </div>
 
@@ -1876,7 +1867,7 @@ function RequirementsPage({ tier, setTier }) {
             ))}
           </div>
           <div className="tf-panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 10, background: "var(--bg2)" }}>
-            <Sparkles size={16} color="var(--amber)" />
+            <MessageSquareText size={16} color="var(--amber)" />
             <span style={{ fontSize: 13.5, color: "var(--muted)" }}>Once connected you can <b style={{ color: "var(--ink)" }}>chat with your requirements</b>, ask for coverage gaps, and auto-trace to test cases & Jira.</span>
           </div>
         </div>
@@ -2952,7 +2943,7 @@ function ContactModal({ onClose, product }) {
 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 250, background: "rgba(21,34,45,.5)", backdropFilter: "blur(5px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 520, maxHeight: "92vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 18, padding: 28 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 520, maxHeight: "92vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 18, padding: 28 }}>
 
         {status === "done" ? (
           <div style={{ textAlign: "center", padding: "32px 0" }}>
@@ -2964,8 +2955,8 @@ function ContactModal({ onClose, product }) {
         ) : (
           <>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 11, background: "linear-gradient(135deg,var(--amber),var(--thread))", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                <Workflow size={20} color="#0a0e15" />
+              <div style={{ width: 38, height: 38, borderRadius: 11, background: "var(--navy)", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                <Workflow size={20} color="#fff" />
               </div>
               <div>
                 <div className="tf-disp" style={{ fontWeight: 800, fontSize: 20 }}>Get in touch</div>
@@ -3125,7 +3116,7 @@ function ThreadModal({ stack, setStack }) {
 
   return (
     <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 220, background: "rgba(21,34,45,.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 540, maxHeight: "82vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 20 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 540, maxHeight: "82vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           {stack.length > 1 && <span onClick={back} style={{ cursor: "pointer", color: "var(--faint)", fontSize: 13 }}>←</span>}
           <Tag tone={TYPE_TONE[o.type] || "muted"}>{o.type}</Tag>
@@ -3301,7 +3292,7 @@ function BlockerForm({ pre }) {
 
   return (
     <div onClick={closeForm} style={{ position: "fixed", inset: 0, zIndex: 230, background: "rgba(21,34,45,.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
           <ClipboardList size={18} color="var(--amber)" />
           <span style={{ fontWeight: 700, fontSize: 16, flex: 1 }}>New blocker</span>
@@ -3390,7 +3381,7 @@ function BlockerModal({ id }) {
 
   return (
     <div onClick={closeView} style={{ position: "fixed", inset: 0, zIndex: 215, background: "rgba(21,34,45,.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <Tag tone={BLK_TONE[b.status]}>{b.status}</Tag>
           <span className="tf-mono" style={{ fontSize: 12, color: "var(--amber)" }}>{b.id}</span>
@@ -3496,7 +3487,7 @@ function SOLinesModal({ so }) {
   const cols = "44px 1.4fr 52px 100px 100px 86px";
   return (
     <div onClick={closeSOLines} style={{ position: "fixed", inset: 0, zIndex: 212, background: "rgba(21,34,45,.46)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 680, maxHeight: "86vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 680, maxHeight: "86vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <span className="tf-mono" style={{ fontSize: 12, color: "var(--amber)" }}>{soNum}</span>
           <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)" }}>· {lines.length} line{lines.length === 1 ? "" : "s"}</span>
@@ -3567,7 +3558,7 @@ function PartModal({ pn }) {
 
   return (
     <div onClick={closePart} style={{ position: "fixed", inset: 0, zIndex: 224, background: "rgba(21,34,45,.48)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 640, maxHeight: "88vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 640, maxHeight: "88vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <span className="tf-mono" style={{ fontSize: 13, color: "var(--thread)" }}>{pn}</span>
           {clsLabel && <Tag tone="amber">{clsLabel}</Tag>}
@@ -3663,7 +3654,7 @@ function SalesOrderModal({ id }) {
 
   return (
     <div onClick={closeSO} style={{ position: "fixed", inset: 0, zIndex: 206, background: "rgba(21,34,45,.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 540, maxHeight: "86vh", overflowY: "auto", background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
+      <div onClick={(e) => e.stopPropagation()} className="tf-fade" style={{ width: "100%", maxWidth: 540, maxHeight: "86vh", overflowY: "auto", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 16, padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           {(() => { const done = isClosedLine(o); return <Tag tone={done ? "green" : blk ? "red" : "green"}>{done ? "closed" : blk ? "at risk" : "on track"}</Tag>; })()}
           <span onClick={() => openSOLines(o.so)} className="tf-mono" style={{ fontSize: 12, color: "var(--amber)", cursor: "pointer", textDecoration: "underline dotted" }} title={`View all lines of ${o.so}`}>{o.so}</span>
@@ -4149,7 +4140,7 @@ function RevenueRecognized() {
             {buckets.map((b) => (
               <div key={b.bucket} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, minWidth: 0 }} title={`${fmtMoney(b.recognized)} · ${b.qty} units · ${b.shipments} shipment${b.shipments === 1 ? "" : "s"}`}>
                 <div className="tf-mono" style={{ fontSize: 9.5, color: "var(--muted)" }}>{fmtMoney(b.recognized)}</div>
-                <div style={{ width: "100%", maxWidth: 46, height: (b.recognized / max) * 100 + "%", minHeight: 3, background: "linear-gradient(180deg,var(--green),#2a8f5a)", borderRadius: "5px 5px 0 0" }} />
+                <div style={{ width: "100%", maxWidth: 46, height: (b.recognized / max) * 100 + "%", minHeight: 3, background: "var(--green)", borderRadius: "5px 5px 0 0" }} />
                 <div className="tf-mono" style={{ fontSize: 9.5, color: "var(--faint)", whiteSpace: "nowrap" }}>{label(b.bucket)}</div>
               </div>
             ))}
@@ -4558,7 +4549,7 @@ export default function App({ user }) {
         fallback={() => (
           <div onClick={() => { setBView(null); setBForm(null); setSoView(null); setSoLinesView(null); setPartView(null); }}
             style={{ position: "fixed", inset: 0, zIndex: 240, background: "rgba(21,34,45,.5)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 18 }}>
-            <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, background: "linear-gradient(180deg,var(--panel),var(--bg2))", border: "1px solid var(--line2)", borderRadius: 14, padding: 22, textAlign: "center" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 14, padding: 22, textAlign: "center" }}>
               <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>Couldn't open that view</div>
               <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 16 }}>Something went wrong rendering this popup. The rest of the app is fine — details are in the browser console.</div>
               <button className="tf-btn tf-btn-primary" onClick={() => { setBView(null); setBForm(null); setSoView(null); setSoLinesView(null); setPartView(null); }}>Dismiss</button>

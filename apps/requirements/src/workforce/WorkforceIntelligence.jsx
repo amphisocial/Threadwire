@@ -4,7 +4,7 @@ import {
 } from "recharts";
 import {
   Users2, FolderKanban, Inbox, Clock, Database, LayoutDashboard, Upload,
-  CheckCircle2, AlertTriangle, Sparkles, ArrowRight, Trash2, FileSpreadsheet,
+  CheckCircle2, AlertTriangle, MessageSquareText, ArrowRight, Trash2, FileSpreadsheet,
   Search, Plus, X, TrendingUp, Gauge,
 } from "lucide-react";
 import {
@@ -90,8 +90,8 @@ function DemandKey() {
 function Chip({ children, tone = "muted" }) {
   const map = {
     green: ["rgba(18,120,78,.12)", "var(--green)"], red: ["rgba(172,50,71,.12)", "var(--red)"],
-    yellow: ["rgba(178,124,18,.12)", "var(--yellow)"], blue: ["rgba(42,70,196,.12)", "var(--blue)"],
-    thread: ["rgba(62,111,224,.12)", "var(--thread)"], muted: ["rgba(128,147,160,.12)", "var(--muted)"],
+    yellow: ["rgba(178,124,18,.12)", "var(--yellow)"], blue: ["rgba(11,122,110,.12)", "var(--blue)"],
+    thread: ["rgba(47,102,144,.12)", "var(--thread)"], muted: ["rgba(128,147,160,.12)", "var(--muted)"],
   };
   const [bg, fg] = map[tone] || map.muted;
   return <span style={{ fontFamily: "var(--mono)", fontSize: 11, background: bg, color: fg, borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap" }}>{children}</span>;
@@ -349,13 +349,13 @@ export default function WorkforceIntelligence({ user }) {
                       : "Viewer"}
             </Chip>
           )}
-          {!loaded && <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={loadSample}><Sparkles size={14} /> Load sample demo data</button>}
+          {!loaded && <button className="tf-btn tf-btn-primary" style={{ padding: "8px 14px" }} onClick={loadSample}><MessageSquareText size={14} /> Load sample demo data</button>}
         </div>
       </div>
 
       {previewing && (
-        <div className="tf-fade" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", marginBottom: 14, borderRadius: 10, background: "rgba(62,111,224,.08)", border: "1px solid rgba(62,111,224,.25)" }}>
-          <Sparkles size={15} color="var(--thread)" />
+        <div className="tf-fade" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", marginBottom: 14, borderRadius: 10, background: "rgba(47,102,144,.08)", border: "1px solid rgba(47,102,144,.25)" }}>
+          <MessageSquareText size={15} color="var(--thread)" />
           <span style={{ fontSize: 13, color: "var(--muted)", flex: 1, minWidth: 220 }}>
             You're viewing <b style={{ color: "var(--ink)" }}>sample data</b> — a local preview. Nothing here is saved to your workspace.
           </span>
@@ -425,7 +425,7 @@ function EmptyState({ onLoad, onImport, canWrite }) {
           : "No workforce data has been added to your workspace yet. Load a seeded organisation to explore every view — an org admin can import or create the real records."}
       </p>
       <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-        <button className="tf-btn tf-btn-primary" onClick={onLoad}><Sparkles size={15} /> Load sample demo data</button>
+        <button className="tf-btn tf-btn-primary" onClick={onLoad}><MessageSquareText size={15} /> Load sample demo data</button>
         {canWrite && <button className="tf-btn" onClick={onImport}><Upload size={15} /> Import my data</button>}
       </div>
     </div>
@@ -931,7 +931,7 @@ function FillModal({ data, req, load, project, flash, onAllocate, onClose }) {
           <tbody>
             {candidates.slice(0, 60).map((e) => (
               <tr key={e.id} className="tf-row" onClick={() => choose(e)}
-                style={{ borderTop: "1px solid var(--line)", cursor: "pointer", background: sel === e.id ? "rgba(62,111,224,.08)" : "transparent" }}>
+                style={{ borderTop: "1px solid var(--line)", cursor: "pointer", background: sel === e.id ? "rgba(47,102,144,.08)" : "transparent" }}>
                 <td style={{ padding: "9px 10px" }}>
                   <span style={{ fontWeight: 600 }}>{e.name}</span> <span className="tf-mono" style={{ color: "var(--faint)" }}>{e.id}</span>
                   {!e.fullyCovers && <span style={{ color: "var(--amber)", marginLeft: 5 }}>part only</span>}
@@ -1206,13 +1206,13 @@ function Admin({ data, setData, flash, loadSample, clearAll, canWrite, status, p
 
   return (
     <div className="tf-fade">
-      <div className="tf-panel" style={{ padding: "16px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", background: "linear-gradient(90deg,rgba(42,70,196,.05),rgba(62,111,224,.03))" }}>
-        <Sparkles size={18} color="var(--amber)" />
+      <div className="tf-panel" style={{ padding: "16px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", background: "var(--panel2)" }}>
+        <MessageSquareText size={18} color="var(--amber)" />
         <div style={{ flex: 1, minWidth: 240 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Load sample demo data</div>
           <div style={{ fontSize: 13, color: "var(--muted)" }}>Seed a full engineering organisation — people, projects, allocations, baselines and timekeeping — and explore every view.</div>
         </div>
-        <button className="tf-btn tf-btn-primary" onClick={loadSample}><Sparkles size={14} /> Load sample data</button>
+        <button className="tf-btn tf-btn-primary" onClick={loadSample}><MessageSquareText size={14} /> Load sample data</button>
       </div>
 
       {!canWrite && (
