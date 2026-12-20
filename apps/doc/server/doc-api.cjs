@@ -1,16 +1,24 @@
 #!/usr/bin/env node
 /*
- * Threadwire Docs API: a small, zero-dependency Node server for the document
+ * Threadwire Docs API: a small Node server (its one package is `pg`) for the document
  * vault behind doc.threadwire.ai.
  *
  *  - Listens on 127.0.0.1:${PORT:-8004}. nginx sends /api/doc/ here.
  *  - Sign-in is the normal Threadwire account: each request's cookie is passed
  *    to the existing API (/api/me on 127.0.0.1:8000) to find out who it is.
- *  - Each company gets its own vault, kept as files under ${DOC_DATA_DIR}
- *    (default: ~/threadwire-doc-data), outside the deployed app folder so a
- *    redeploy never touches it:
- *        <DOC_DATA_DIR>/<org id>/vault.json      metadata, versions, audit log
+ *  - Each company gets its own vault. By default (DOC_STORE=postgres, how
+ *    pm2 runs it) the records live in the main Threadwire Postgres database, in the
+ *    tables from db/migrations/023_docs.sql:
+ *        doc_vaults  one row per company: documents, versions, workflows,
+ *                    permissions, comments and the audit trail
+ *        doc_files   checksum, size and type of every stored file
+ *        doc_events  one row per change
+ *    The database address comes from DATABASE_URL, or from backend/.env.
+ *    File contents stay on disk under ${DOC_DATA_DIR} (default:
+ *    ~/threadwire-doc-data), outside the deployed app folder:
  *        <DOC_DATA_DIR>/<org id>/files/<sha256>  file contents, stored once
+ *    With DOC_STORE=files (tests, local runs) records are kept in
+ *    <DOC_DATA_DIR>/<org id>/vault.json instead.
  *  - The vault rules are the same code the browser runs (../src/core), so
  *    permissions, workflows and signatures are enforced here, not trusted
  *    from the browser.
@@ -48,19 +56,127 @@ const safeOrg = (id) => String(id || "").toLowerCase().replace(/[^a-z0-9-]/g, ""
 const orgDir = (org) => path.join(DATA, org);
 const blobPath = (org, sha) => path.join(orgDir(org), "files", sha);
 
+// Records: Postgres in production, a JSON file per company otherwise.
+const STORE = (process.env.DOC_STORE || "postgres").toLowerCase();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+let pool = null;
+
+function databaseUrl() {
+  let url = process.env.DATABASE_URL || "";
+  if (!url) {
+    const envFile = process.env.DOC_ENV_FILE || path.resolve(__dirname, "../../../backend/.env");
+    try {
+      const line = fs.readFileSync(envFile, "utf8").split(/\r?\n/).find((l) => /^\s*DATABASE_URL\s*=/.test(l));
+      if (line) url = line.replace(/^\s*DATABASE_URL\s*=\s*/, "").trim().replace(/^(['"])(.*)\1$/, "$2");
+    } catch { /* no env file */ }
+  }
+  return url.replace(/^postgres(ql)?\+\w+:/, "postgresql:");
+}
+
+const fileStore = {
+  async load(org) {
+    try { return JSON.parse(await fsp.readFile(path.join(orgDir(org), "vault.json"), "utf8")); }
+    catch (e) { if (e.code === "ENOENT") return null; throw e; }
+  },
+  async create(org, state) { await this.save(org, state); },
+  async save(org, state) {
+    await fsp.mkdir(orgDir(org), { recursive: true, mode: 0o700 });
+    await writeJson(path.join(orgDir(org), "vault.json"), state);
+  },
+  async noteFile() {},
+  async orgs() {
+    await fsp.mkdir(DATA, { recursive: true, mode: 0o700 });
+    return (await fsp.readdir(DATA, { withFileTypes: true }))
+      .filter((d) => d.isDirectory() && safeOrg(d.name) === d.name && fs.existsSync(path.join(DATA, d.name, "vault.json")))
+      .map((d) => d.name);
+  },
+};
+
+const pgStore = {
+  async load(org) {
+    const r = await pool.query("SELECT state FROM doc_vaults WHERE org_id = $1", [org]);
+    return r.rows[0] ? r.rows[0].state : null;
+  },
+  async create(org, state) {
+    await pool.query("INSERT INTO doc_vaults (org_id, state, rev) VALUES ($1, $2, $3) ON CONFLICT (org_id) DO NOTHING", [org, state, state.rev || 0]);
+  },
+  async save(org, state, event) {
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("UPDATE doc_vaults SET state = $2, rev = $3, updated_at = now() WHERE org_id = $1", [org, state, state.rev || 0]);
+      if (event) {
+        await c.query("INSERT INTO doc_events (org_id, rev, user_email, op, object_id) VALUES ($1, $2, $3, $4, $5)",
+          [org, state.rev || 0, event.by || null, String(event.op).slice(0, 80), event.objectId ? String(event.objectId).slice(0, 80) : null]);
+      }
+      await c.query("COMMIT");
+    } catch (e) {
+      await c.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      c.release();
+    }
+  },
+  async noteFile(org, sha, size, mime) {
+    await pool.query("INSERT INTO doc_files (org_id, sha256, size_bytes, mime) VALUES ($1, $2, $3, $4) ON CONFLICT (org_id, sha256) DO NOTHING", [org, sha, size, mime]);
+  },
+  async orgs() {
+    return (await pool.query("SELECT org_id::text AS org FROM doc_vaults")).rows.map((r) => r.org);
+  },
+};
+
+let store = fileStore;
+
+async function openStore() {
+  if (STORE !== "postgres") return;
+  const url = databaseUrl();
+  if (!url) throw new Error("No DATABASE_URL was found for Docs (set it, check backend/.env, or use DOC_STORE=files for a local run).");
+  const { Pool } = require("pg");
+  pool = new Pool({ connectionString: url, max: 5 });
+  pool.on("error", (e) => log("postgres pool error", e.message));
+  const t = await pool.query("SELECT to_regclass('doc_vaults') AS v, to_regclass('doc_files') AS f, to_regclass('doc_events') AS e");
+  if (!t.rows[0].v || !t.rows[0].f || !t.rows[0].e) throw new Error("The Docs tables are missing. Run db/migrations/023_docs.sql.");
+  store = pgStore;
+  await importFileVaults();
+}
+
+// Vaults saved as files before the move to Postgres are copied in once.
+async function importFileVaults() {
+  let dirs = [];
+  try { dirs = await fsp.readdir(DATA, { withFileTypes: true }); } catch { return; }
+  for (const d of dirs) {
+    const file = path.join(DATA, d.name, "vault.json");
+    if (!d.isDirectory() || !UUID.test(d.name) || !fs.existsSync(file)) continue;
+    try {
+      const state = JSON.parse(await fsp.readFile(file, "utf8"));
+      if (!(await pgStore.load(d.name))) {
+        await pgStore.create(d.name, state);
+        for (const o of Object.values(state.objects || {})) {
+          for (const v of o.versions || []) for (const f of v.files || []) {
+            if (f.sha && fs.existsSync(blobPath(d.name, f.sha))) await pgStore.noteFile(d.name, f.sha, f.size || 0, f.mime || "application/octet-stream");
+          }
+        }
+        log("copied vault for org", d.name, "into Postgres");
+      }
+      await fsp.rename(file, file + ".imported");
+    } catch (e) {
+      log("could not copy vault", d.name, "into Postgres:", e.message);
+    }
+  }
+}
+
 async function loadVault(org, name) {
   if (vaults.has(org)) return vaults.get(org);
-  const file = path.join(orgDir(org), "vault.json");
-  let state;
-  try {
-    state = JSON.parse(await fsp.readFile(file, "utf8"));
-  } catch (e) {
-    if (e.code !== "ENOENT") throw e;
+  if (store === pgStore && !UUID.test(org)) throw Object.assign(new Error("Your account isn't linked to a company yet."), { status: 403 });
+  let state = await store.load(org);
+  if (!state) {
     state = core.vault.emptyVault(name || "Company vault");
-    await fsp.mkdir(path.join(orgDir(org), "files"), { recursive: true, mode: 0o700 });
-    await writeJson(file, state);
+    await store.create(org, state);
+    state = (await store.load(org)) || state;
     log("created vault for org", org);
   }
+  await fsp.mkdir(path.join(orgDir(org), "files"), { recursive: true, mode: 0o700 });
+  if (vaults.has(org)) return vaults.get(org); // another request loaded it meanwhile
   const v = { org, state, chain: Promise.resolve() };
   vaults.set(org, v);
   return v;
@@ -72,12 +188,19 @@ async function writeJson(file, obj) {
   await fsp.rename(tmp, file);
 }
 
-// Run changes to one vault one at a time, and save after each.
-function withVault(v, fn) {
+// Run changes to one vault one at a time, and save after each. If the save
+// fails, the change is undone in memory too, so memory and storage agree.
+function withVault(v, fn, event) {
   const run = v.chain.then(async () => {
-    const out = await fn(v.state);
-    await writeJson(path.join(orgDir(v.org), "vault.json"), v.state);
-    return out;
+    const before = JSON.stringify(v.state);
+    try {
+      const out = await fn(v.state);
+      await store.save(v.org, v.state, event);
+      return out;
+    } catch (e) {
+      v.state = JSON.parse(before);
+      throw e;
+    }
   });
   v.chain = run.catch(() => {});
   return run;
@@ -85,10 +208,8 @@ function withVault(v, fn) {
 
 async function loadAllVaults() {
   await fsp.mkdir(DATA, { recursive: true, mode: 0o700 });
-  for (const d of await fsp.readdir(DATA, { withFileTypes: true })) {
-    if (d.isDirectory() && safeOrg(d.name) === d.name) {
-      try { await loadVault(d.name); } catch (e) { log("could not load vault", d.name, e.message); }
-    }
+  for (const org of await store.orgs()) {
+    try { await loadVault(org); } catch (e) { log("could not load vault", org, e.message); }
   }
 }
 
@@ -206,7 +327,7 @@ async function session(req, res) {
   const v = await loadVault(who.org, who.orgName);
   let user = core.vault.getUser(v.state, who.ident.id);
   const stale = !user || user.name !== who.ident.name || (who.ident.role === "admin" && user.role !== "admin");
-  if (stale) user = await withVault(v, (st) => core.vault.ensureUser(st, who.ident));
+  if (stale) user = await withVault(v, (st) => core.vault.ensureUser(st, who.ident), { by: who.ident.id, op: "sign-in" });
   return { v, user, cookie: req.headers.cookie };
 }
 
@@ -248,7 +369,7 @@ async function route(req, res) {
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const m = req.method;
 
-  if (p === "/api/doc/health") return send(res, 200, { ok: true, vaults: vaults.size });
+  if (p === "/api/doc/health") return send(res, 200, { ok: true, store: store === pgStore ? "postgres" : "files", vaults: vaults.size });
 
   // Share links work without signing in.
   let sm;
@@ -265,7 +386,7 @@ async function route(req, res) {
         const link = s.shareLinks.find((x) => x.token === sm[1]);
         if (link) link.downloads = (link.downloads || 0) + 1;
         s.audit.push({ id: core.vault.uid("a"), at: new Date().toISOString(), by: "share-link", action: "share-link-download", objectId: hit.obj.id, title: hit.obj.title, detail: f.name });
-      });
+      }, { by: null, op: "share-link-download", objectId: hit.obj.id });
       return streamFile(res, blobPath(v.org, f.sha), f, { download: true });
     }
     return fail(res, 404, "This link has expired or was turned off.");
@@ -302,7 +423,7 @@ async function route(req, res) {
         }
         const user = core.vault.getUser(st, s.user.id);
         return core.vault.applyOp(st, user, op, body.args || {});
-      });
+      }, { by: s.user.id, op, objectId: body.args && body.args.id });
       return send(res, 200, { result, state: core.vault.visibleState(s.v.state, core.vault.getUser(s.v.state, s.user.id)) });
     } catch (e) {
       return fail(res, e.status || 500, e.status ? e.message : "Something went wrong saving that.");
@@ -324,6 +445,8 @@ async function route(req, res) {
       await fsp.writeFile(tmp, buf, { mode: 0o600 });
       await fsp.rename(tmp, file);
     }
+    const mime = String(req.headers["content-type"] || "application/octet-stream").split(";")[0].trim().toLowerCase().slice(0, 100) || "application/octet-stream";
+    await store.noteFile(s.v.org, sha, buf.length, mime);
     return send(res, 200, { sha, size: buf.length });
   }
 
@@ -370,6 +493,7 @@ async function main() {
   const vault = await import(pathToFileURL(path.join(__dirname, "../src/core/vault.js")).href);
   const ai = await import(pathToFileURL(path.join(__dirname, "../src/core/ai.js")).href);
   core = { vault, ai };
+  await openStore();
   await loadAllVaults();
   const server = http.createServer((req, res) => {
     route(req, res).catch((e) => {
@@ -379,8 +503,8 @@ async function main() {
     });
   });
   server.requestTimeout = 120000;
-  server.listen(PORT, HOST, () => log(`Threadwire Docs API on http://${HOST}:${PORT}, data in ${DATA}, sign-in via ${AUTH}`));
-  const stop = () => server.close(() => process.exit(0));
+  server.listen(PORT, HOST, () => log(`Threadwire Docs API on http://${HOST}:${PORT}, records in ${store === pgStore ? "Postgres" : DATA}, files in ${DATA}, sign-in via ${AUTH}`));
+  const stop = () => server.close(() => (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0)));
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
 }
