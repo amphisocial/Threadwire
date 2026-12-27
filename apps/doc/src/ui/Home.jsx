@@ -103,6 +103,20 @@ export default function Home() {
 
       {over && <div className="banner teal" style={{ marginBottom: 16 }}><Upload size={16} /> Drop to add these files.</div>}
 
+      {(() => {
+        const st = vault.session && vault.session.storage;
+        if (!st || !st.limit || st.used < st.limit * 0.8) return null;
+        const pct = Math.min(100, Math.round((st.used / st.limit) * 100));
+        const gb = Math.round(st.limit / 1024 ** 3);
+        return (
+          <div className="banner" style={{ marginBottom: 16 }}>
+            {pct >= 100
+              ? `Your company has used all ${gb} GB of storage on its plan, so new files can't be added. Ask your admin to move to a bigger plan.`
+              : `Your company has used ${pct}% of the ${gb} GB of storage on its plan.`}
+          </div>
+        );
+      })()}
+
       {canLoadSample && (
         <div className="card" style={{ marginBottom: 16 }}>
           <h3 style={{ marginTop: 0 }}>Want something to show?</h3>

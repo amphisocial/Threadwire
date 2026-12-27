@@ -42,6 +42,8 @@ const DATA = path.resolve(process.env.DOC_DATA_DIR || path.join(os.homedir(), "t
 const AUTH = (process.env.TW_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const MAX_FILE = Number(process.env.DOC_MAX_FILE_MB || 50) * 1024 * 1024;
 const MAX_JSON = 24 * 1024 * 1024;
+// Starting storage for each Threadwire plan, in GB (backend/app/config.py PLANS).
+const PLAN_STORAGE_GB = { team: 25, business: 100, scale: 500, enterprise: 3072 };
 const ADMIN_ROLES = new Set(["org_admin", "superadmin", "admin", "owner"]);
 
 let core; // ES modules shared with the browser, loaded at start
@@ -86,6 +88,7 @@ const fileStore = {
     await writeJson(path.join(orgDir(org), "vault.json"), state);
   },
   async noteFile() {},
+  async storage() { return null; }, // no plan limits for a local file vault
   async orgs() {
     await fsp.mkdir(DATA, { recursive: true, mode: 0o700 });
     return (await fsp.readdir(DATA, { withFileTypes: true }))
@@ -156,6 +159,24 @@ const pgStore = {
   },
   async noteFile(org, sha, size, mime) {
     await pool.query("INSERT INTO doc_files (org_id, sha256, size_bytes, mime) VALUES ($1, $2, $3, $4) ON CONFLICT (org_id, sha256) DO NOTHING", [org, sha, size, mime]);
+  },
+  // The company's storage against its Threadwire plan (migration 026): Docs
+  // files plus compliance documents, the same count the main API shows admins.
+  // null when the plan columns aren't there yet, so Docs keeps working.
+  async storage(org, sha) {
+    try {
+      const r = (await pool.query(
+        `SELECT o.plan, o.storage_limit_gb,
+                COALESCE((SELECT sum(size_bytes) FROM doc_files WHERE org_id = o.id), 0)
+              + COALESCE((SELECT sum(size_bytes) FROM documents WHERE org_id = o.id), 0) AS used,
+                EXISTS (SELECT 1 FROM doc_files WHERE org_id = o.id AND sha256 = $2) AS have
+           FROM organizations o WHERE o.id = $1`, [org, sha || ""])).rows[0];
+      if (!r) return null;
+      const gb = Number(r.storage_limit_gb) || PLAN_STORAGE_GB[r.plan] || PLAN_STORAGE_GB.team;
+      return { used: Number(r.used) || 0, limit: gb * 1024 ** 3, have: !!r.have };
+    } catch (e) {
+      return null;
+    }
   },
   async orgs() {
     return (await pool.query("SELECT org_id::text AS org FROM doc_vaults")).rows.map((r) => r.org);
@@ -435,7 +456,8 @@ async function route(req, res) {
   if (p === "/api/doc/session" && m === "GET") {
     const s = await session(req, res);
     if (!s) return;
-    return send(res, 200, { user: s.user, org: s.v.state.name });
+    const st = await store.storage(s.v.org);
+    return send(res, 200, { user: s.user, org: s.v.state.name, storage: st && { used: st.used, limit: st.limit } });
   }
 
   if (p === "/api/doc/state" && m === "GET") {
@@ -476,6 +498,10 @@ async function route(req, res) {
     const buf = await readBody(req, MAX_FILE);
     const got = crypto.createHash("sha256").update(buf).digest("hex");
     if (got !== sha) return fail(res, 400, "The file changed while uploading. Try again.");
+    const room = await store.storage(s.v.org, sha);
+    if (room && !room.have && room.used + buf.length > room.limit) {
+      return fail(res, 413, `Your company has used all ${Math.round(room.limit / 1024 ** 3)} GB of storage on its Threadwire plan. Ask your admin to move to a bigger plan, or delete files you no longer need.`);
+    }
     const file = blobPath(s.v.org, sha);
     await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
     if (!fs.existsSync(file)) {

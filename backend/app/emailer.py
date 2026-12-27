@@ -165,3 +165,53 @@ def send_password_reset_email(to_email: str, full_name: str, reset_url: str, min
     except Exception as e:
         print(f"SMTP reset error: {e}", flush=True)
         return False
+
+
+def send_join_request_email(to_email: str, org_name: str, requester_name: str,
+                            requester_email: str, review_url: str) -> bool:
+    """Tell a company admin that someone signed up asking to join their company.
+    Returns False when SMTP isn't set up (the request still waits in Users)."""
+    if not (settings.smtp_host and settings.smtp_user and settings.smtp_pass):
+        return False
+    import html as _html
+
+    who = f"{requester_name} ({requester_email})" if requester_name else requester_email
+    body_text = (
+        f"{who} signed up for Threadwire and asked to join {org_name}.\n\n"
+        f"They can't sign in until an admin approves them. Approve or decline: {review_url}\n\n"
+        f"If you don't know this person, decline the request."
+    )
+    body_html = f"""\
+<div style="font-family:Arial,Helvetica,sans-serif;background:#F4F6FA;padding:32px">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #DCE3EC;border-radius:14px;overflow:hidden">
+    <div style="padding:22px 28px;border-bottom:1px solid #DCE3EC">
+      <span style="color:#13233A;font-size:19px;font-weight:800">Threadwire</span>
+    </div>
+    <div style="padding:28px">
+      <h1 style="color:#15222D;font-size:21px;margin:0 0 12px">Someone asked to join {_html.escape(org_name)}</h1>
+      <p style="color:#47606F;font-size:15px;line-height:1.6;margin:0 0 24px">
+        {_html.escape(who)} signed up and asked to join your company. They can't sign in until an admin approves them.
+      </p>
+      <a href="{_html.escape(review_url, quote=True)}" style="display:inline-block;background:#13233A;color:#ffffff;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;font-size:15px">Review the request</a>
+      <p style="color:#7a8fa8;font-size:12px;line-height:1.5;margin:24px 0 0">If you don't know this person, decline the request.</p>
+    </div>
+  </div>
+</div>"""
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = f"{requester_email} asked to join {org_name} on Threadwire"
+    msg["From"] = settings.smtp_from or settings.smtp_user
+    msg["To"] = to_email
+    msg.attach(MIMEText(body_text, "plain", "utf-8"))
+    msg.attach(MIMEText(body_html, "html", "utf-8"))
+
+    try:
+        ctx = ssl.create_default_context()
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as s:
+            s.starttls(context=ctx)
+            s.login(settings.smtp_user, settings.smtp_pass)
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"SMTP join request error: {e}", flush=True)
+        return False

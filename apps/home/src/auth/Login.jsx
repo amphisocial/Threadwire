@@ -143,7 +143,7 @@ export default function Login({ onAuthed, onCancel }) {
           email: f.email, password: f.password,
         });
         setMfaSetup(r.mfa_setup);
-        setRegInfo({ role: r.role, joined: r.joined, org: r.org });
+        setRegInfo({ role: r.role, joined: r.joined, pending: !!r.pending, org: r.org });
         setStep("mfa");
       }
     } catch (e) { setErr(e.message || "Something went wrong"); }
@@ -152,7 +152,10 @@ export default function Login({ onAuthed, onCancel }) {
 
   const submitCode = async () => {
     setErr(""); setBusy(true);
-    try { await verifyMfa(code); onAuthed(); }
+    try {
+      await verifyMfa(code);
+      if (regInfo && regInfo.pending) setStep("pending"); else onAuthed();
+    }
     catch (e) { setErr(e.message || "Invalid code"); }
     finally { setBusy(false); }
   };
@@ -165,6 +168,27 @@ export default function Login({ onAuthed, onCancel }) {
   );
   const fonts = <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>;
 
+  // ------------------------ waiting for the admin's approval ----------------
+  if (step === "pending") {
+    return (
+      <div style={wrap}>{fonts}
+        <div style={card}>
+          {Brand}
+          <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 23, fontWeight: 800, margin: "0 0 8px" }}>
+            You've asked to join {regInfo?.org?.legal_name || "your company"}
+          </h1>
+          <p style={{ ...muted, fontSize: 13.5, margin: "0 0 18px", lineHeight: 1.6 }}>
+            Your account is set up. {regInfo?.org?.legal_name || "Your company"}'s Threadwire admin has been told, and you can
+            sign in once they approve you. If you started this company's account yourself, sign up with a different company name instead.
+          </p>
+          <button style={{ ...btn, width: "100%" }} onClick={() => { setStep("form"); setMode("login"); setRegInfo(null); setMfaSetup(null); setCode(""); }}>
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // -------------------------------- MFA step -------------------------------
   if (step === "mfa") {
     return (
@@ -174,7 +198,7 @@ export default function Login({ onAuthed, onCancel }) {
           {regInfo && (
             <div style={{ fontSize: 12.5, ...muted, marginBottom: 12, padding: "8px 11px", background: "#FFFFFF", border: "1px solid #DCE3EC", borderRadius: 9 }}>
               {regInfo.joined
-                ? <>Joining <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#2F6690" }}>member</b>. Your admin manages connectors.</>
+                ? <>Asking to join <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#2F6690" }}>member</b>. Finish setting up two-factor sign-in, then its admin approves you.</>
                 : <>Workspace <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> created — you're the <b style={{ color: "#0B7A6E" }}>admin</b>.</>}
             </div>
           )}

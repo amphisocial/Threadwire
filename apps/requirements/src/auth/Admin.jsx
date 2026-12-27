@@ -8,8 +8,35 @@ import {
   listDocuments, uploadDocument, loadSampleDocs, docDownloadUrl,
   updateSettings, loadSampleDataset, sampleCsvUrl,
   platformOrgs, setCompanyProducts, platformOrgUsers, setUserProducts,
-  billingCatalog, billingSubscribe, setMemberAllocation,
+  setMemberAllocation, approveMember, companyPlan, setCompanyPlan,
 } from "../lib/api.js";
+
+/* Size and plan helpers shared by the License and Users tabs. */
+const fmtBytes = (n) => {
+  if (!n) return "0 GB";
+  const gb = n / 1024 ** 3;
+  if (gb >= 1024) return (gb / 1024).toFixed(gb >= 10240 ? 0 : 1) + " TB";
+  if (gb >= 1) return gb.toFixed(gb >= 10 ? 0 : 1) + " GB";
+  return Math.max(1, Math.round(n / 1024 ** 2)) + " MB";
+};
+const fmtGb = (gb) => (gb >= 1024 ? (gb / 1024).toFixed(gb % 1024 ? 1 : 0) + " TB" : gb + " GB");
+const planRange = (p) => (p.users == null ? `${p.min_users}+ users` : `${p.min_users} to ${p.users} users`);
+
+function Meter({ used, max, label, fmt = (x) => x }) {
+  const pct = max ? Math.min(100, Math.round((used / max) * 100)) : 0;
+  const tone = max && pct >= 100 ? C.red : max && pct >= 80 ? "#C27A00" : C.amber;
+  return (
+    <div style={{ flex: 1, minWidth: 220 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: C.muted, marginBottom: 6 }}>
+        <span>{label}</span>
+        <span style={{ color: tone, fontWeight: 600 }}>{fmt(used)}{max != null ? ` of ${fmt(max)}` : " · no limit"}</span>
+      </div>
+      <div style={{ height: 8, borderRadius: 5, background: C.bg2, overflow: "hidden" }}>
+        <div style={{ width: (max ? pct : 4) + "%", height: "100%", background: tone }} />
+      </div>
+    </div>
+  );
+}
 
 const PRODUCT_LIST = [
   { key: "delivery", name: "Delivery Intelligence" },
@@ -379,6 +406,19 @@ function UserManagementTab({ isAdmin }) {
   }, [isAdmin]);
   useEffect(() => { load(); }, [load]);
 
+  const decide = async (member, approve) => {
+    setSaving((s) => ({ ...s, [member.id]: true }));
+    setError("");
+    try {
+      await approveMember(member.id, approve);
+      await load();
+    } catch (e) {
+      setError(e.message || "Could not update the request.");
+    } finally {
+      setSaving((s) => ({ ...s, [member.id]: false }));
+    }
+  };
+
   const sendInvite = async () => {
     setBusy(true); setInviteMsg(null);
     try {
@@ -422,7 +462,9 @@ function UserManagementTab({ isAdmin }) {
   const active = data?.active_account_count ?? data?.members?.filter((m) => m.is_active !== false).length ?? 0;
   const workforcePeople = data?.workforce_people_count ?? 0;
   const companyProducts = data?.company_products || [];
-  const productTiers = data?.product_tiers || {};
+  const plan = data?.company_plan;
+  const pending = (data?.members || []).filter((m) => m.approval_status === "pending");
+  const people = (data?.members || []).filter((m) => m.approval_status !== "pending");
   const PMETA = { delivery: "Delivery Intelligence", workforce: "Workforce Intelligence", requirements: "Requirements Intelligence" };
   const subTabs = [{ id: "seats", label: "Seats & invites" },
     ...["delivery", "workforce", "requirements"].filter((p) => companyProducts.includes(p))
@@ -463,30 +505,49 @@ function UserManagementTab({ isAdmin }) {
 
       {sub === "seats" && (
         <>
+          {pending.length > 0 && (
+            <div style={{ ...card, borderTop: `2px solid #C27A00` }}>
+              <div style={eyebrow}>Asking to join your company</div>
+              <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 12, lineHeight: 1.55 }}>
+                These people signed up with your company's name. They can't sign in until you approve them.
+                Decline anyone you don't know.
+              </div>
+              {pending.map((m) => (
+                <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: `1px solid ${C.line}`, flexWrap: "wrap" }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <div style={{ fontSize: 13.5, color: C.ink }}>{m.full_name || m.email}</div>
+                    <div style={{ fontFamily: mono, fontSize: 10.5, color: C.faint }}>{m.email}</div>
+                  </div>
+                  <button style={btnP} disabled={!!saving[m.id]} onClick={() => decide(m, true)}>Approve</button>
+                  <button style={{ ...btn, color: C.red }} disabled={!!saving[m.id]} onClick={() => decide(m, false)}>Decline</button>
+                </div>
+              ))}
+            </div>
+          )}
           {inviteBox}
           <div style={{ ...card, padding: 0, overflow: "hidden" }}>
             <div style={{ padding: "12px 18px", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span style={eyebrow}>Licensed users</span>
               <span style={{ fontFamily: mono, fontSize: 11, color: C.faint, marginLeft: "auto" }}>
-                {data ? `${licensed} licensed · ${active} active accounts · ${workforcePeople.toLocaleString()} workforce records` : "Loading…"}
+                {data ? `${plan ? `${plan.users_used}${plan.users != null ? ` of ${plan.users}` : ""} users on the ${plan.label} plan · ` : `${licensed} licensed · `}${active} active accounts · ${workforcePeople.toLocaleString()} workforce records` : "Loading…"}
               </span>
             </div>
             <div style={{ padding: "10px 18px", background: C.bg2, borderBottom: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
-              A <b style={{ color: C.ink }}>license seat</b> grants a login account. Use the per-product allocation tabs above to control which products each user can open.
+              A <b style={{ color: C.ink }}>license seat</b> grants a login account, and each licensed, active person counts once toward your company plan across every product. Use the per-product tabs above to control which products each user can open.
             </div>
             <div style={{ overflowX: "auto" }}><div style={{ minWidth: 720 }}>
               <div style={{ display: "grid", gridTemplateColumns: "minmax(240px,1fr) 130px 120px", padding: "8px 18px", fontFamily: mono, fontSize: 10.5, color: C.faint, borderBottom: `1px solid ${C.line}` }}>
                 <span>ACCOUNT</span><span>LICENSE</span><span style={{ textAlign: "right" }}>STATUS</span>
               </div>
               {!data && !error && <div style={{ padding: 18, color: C.faint, fontSize: 13 }}>Loading…</div>}
-              {data?.members.map((m, i) => {
+              {people.map((m, i) => {
                 const accountActive = m.is_active !== false;
                 const hasLicense = m.license_assigned !== false;
                 const protectedAdmin = m.role === "org_admin" || m.role === "superadmin";
                 const isSaving = !!saving[m.id];
                 return (
                   <div key={m.id || i} style={{ display: "grid", gridTemplateColumns: "minmax(240px,1fr) 130px 120px", alignItems: "center",
-                    padding: "12px 18px", borderBottom: i < data.members.length - 1 ? `1px solid ${C.line}` : "none",
+                    padding: "12px 18px", borderBottom: i < people.length - 1 ? `1px solid ${C.line}` : "none",
                     background: !accountActive || !hasLicense ? "rgba(242,98,73,.035)" : "transparent", gap: 8 }}>
                     <div>
                       <div style={{ fontSize: 13.5, color: accountActive && hasLicense ? C.ink : C.faint }}>
@@ -539,8 +600,8 @@ function UserManagementTab({ isAdmin }) {
       )}
 
       {["delivery", "workforce", "requirements"].filter((p) => sub === p && companyProducts.includes(p)).map((product) => {
-        const t = productTiers[product] || {};
-        const cap = t.seats;
+        const t = (data?.product_tiers || {})[product] || {};
+        const cap = null; // one company plan covers every product
         const allocated = t.allocated || 0;
         const full = cap != null && allocated >= cap;
         const isWf = product === "workforce";
@@ -550,26 +611,25 @@ function UserManagementTab({ isAdmin }) {
             <div style={{ padding: "12px 18px", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span style={eyebrow}>{PMETA[product]} — allocation</span>
               <span style={{ fontFamily: mono, fontSize: 11, color: full ? C.red : C.faint, marginLeft: "auto" }}>
-                {t.label ? `${t.label} · ` : ""}{allocated}{cap != null ? ` / ${cap}` : ""} seats allocated{full ? " · cap reached" : ""}
+                {allocated} people can open it
               </span>
             </div>
             <div style={{ padding: "10px 18px", background: C.bg2, borderBottom: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
-              Toggle which licensed users can open <b style={{ color: C.ink }}>{PMETA[product]}</b>{cap != null ? ` (up to ${cap} seats on the ${t.label} tier)` : ""}.
+              Toggle which licensed users can open <b style={{ color: C.ink }}>{PMETA[product]}</b>. Your company plan sets how many people can sign in; it doesn't limit each product separately.
               {isWf && " Workforce role and discipline scope control what an allocated user can do inside Workforce."}
-              {full && <span style={{ color: C.red }}> Seat cap reached — upgrade the tier in the License tab to allocate more.</span>}
             </div>
             <div style={{ overflowX: "auto" }}><div style={{ minWidth: isWf ? 760 : 480 }}>
               <div style={{ display: "grid", gridTemplateColumns: gridCols, padding: "8px 18px", fontFamily: mono, fontSize: 10.5, color: C.faint, borderBottom: `1px solid ${C.line}` }}>
                 <span>ACCOUNT</span><span>ALLOCATION</span>{isWf && <><span>WORKFORCE ROLE</span><span>DISCIPLINE SCOPE</span></>}
               </div>
               {!data && <div style={{ padding: 18, color: C.faint, fontSize: 13 }}>Loading…</div>}
-              {data?.members.map((m, i) => {
+              {people.map((m, i) => {
                 const on = (m.products || []).includes(product);
                 const hasLicense = m.license_assigned !== false;
                 const isSaving = !!saving[m.id];
                 return (
                   <div key={m.id || i} style={{ display: "grid", gridTemplateColumns: gridCols, alignItems: "center",
-                    padding: "12px 18px", borderBottom: i < data.members.length - 1 ? `1px solid ${C.line}` : "none", gap: 8,
+                    padding: "12px 18px", borderBottom: i < people.length - 1 ? `1px solid ${C.line}` : "none", gap: 8,
                     opacity: hasLicense ? 1 : 0.5 }}>
                     <div>
                       <div style={{ fontSize: 13.5, color: C.ink }}>{m.full_name || m.email}</div>
@@ -617,114 +677,53 @@ const PRODUCT_META = {
 const TALK_TO_US = "mailto:hello@threadwire.ai?subject=Threadwire%20%E2%80%94%20services%20%2F%20setup";
 
 function LicenseTab({ isAdmin }) {
-  const [cat, setCat] = useState(null);      // { products, tiers, current_tiers, billing_configured }
-  const [sel, setSel] = useState({});        // { product: tierKey }
-  const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState(null);
   const [err, setErr] = useState("");
-
-  useEffect(() => {
-    billingCatalog().then((c) => {
-      setCat(c);
-      setSel({ ...(c.current_tiers || {}) });
-    }).catch(() => setCat({ products: [], tiers: [], current_tiers: {}, billing_configured: false }));
-  }, []);
-
-  const tierByKey = useMemo(() => Object.fromEntries((cat?.tiers || []).map((t) => [t.key, t])), [cat]);
-  const monthly = useMemo(() => Object.entries(sel).reduce((sum, [, tk]) => sum + (tierByKey[tk]?.monthly || 0), 0), [sel, tierByKey]);
-  const chosen = Object.entries(sel).filter(([, tk]) => !!tk);
-  const dirty = JSON.stringify(sel) !== JSON.stringify(cat?.current_tiers || {});
-
-  const pick = (product, tierKey) => setSel((s) => {
-    const next = { ...s };
-    if (next[product] === tierKey) delete next[product]; else next[product] = tierKey;
-    return next;
-  });
-
-  async function subscribe() {
-    setErr(""); setBusy(true);
-    try {
-      const items = chosen.map(([product, tier]) => ({ product, tier }));
-      const r = await billingSubscribe(items);
-      if (r?.url) window.location.href = r.url;
-      else setErr("Could not start checkout.");
-    } catch (e) { setErr(e?.message || "Checkout failed."); }
-    finally { setBusy(false); }
-  }
-
-  const money = (n) => "$" + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
+  useEffect(() => { companyPlan().then(setPlan).catch((e) => setErr(e?.message || "Could not load your plan.")); }, []);
+  if (err) return <div style={{ fontSize: 12.5, color: C.red }}>✕ {err}</div>;
+  if (!plan) return <div style={{ color: C.faint, fontSize: 13 }}>Loading your plan…</div>;
+  const storageMax = plan.storage_gb * 1024 ** 3;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      {/* running total */}
-      <div style={{ ...card, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderTop: `2px solid ${C.amber}` }}>
-        <div>
-          <div style={eyebrow}>Estimated monthly total</div>
-          <div style={{ fontFamily: disp, fontWeight: 800, fontSize: 34, color: C.amber, lineHeight: 1 }}>
-            {money(monthly)}<span style={{ fontFamily: mono, fontSize: 13, color: C.faint, fontWeight: 400 }}> / month</span>
+      <div style={{ ...card, borderTop: `2px solid ${C.amber}` }}>
+        <div style={eyebrow}>Your company plan · every Threadwire product</div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+          <span style={{ fontFamily: disp, fontWeight: 800, fontSize: 30, color: C.ink }}>{plan.label}</span>
+          <span style={{ fontSize: 13, color: C.muted }}>{planRange(plan)} · {fmtGb(plan.storage_gb)} storage to start</span>
+          <a href={TALK_TO_US} style={{ ...btn, marginLeft: "auto", textDecoration: "none" }}>Change plan</a>
+        </div>
+        <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+          <Meter label="Users" used={plan.users_used} max={plan.users} />
+          <Meter label="Storage" used={plan.storage_used_bytes} max={storageMax} fmt={fmtBytes} />
+        </div>
+        {plan.pending_requests > 0 && (
+          <div style={{ marginTop: 14, fontSize: 12.5, color: "#C27A00" }}>
+            {plan.pending_requests} {plan.pending_requests === 1 ? "person is" : "people are"} asking to join. Approve or decline them in Users.
           </div>
-        </div>
-        <div style={{ fontFamily: mono, fontSize: 11.5, color: C.faint, maxWidth: 320, lineHeight: 1.5 }}>
-          {chosen.length ? chosen.map(([p, tk]) => `${PRODUCT_META[p]?.name.split(" ")[0]} · ${tierByKey[tk]?.label} (${tierByKey[tk]?.seats})`).join("  +  ") : "Select a plan per product below."}
-        </div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 10, alignItems: "center" }}>
-          <a href={TALK_TO_US} style={{ ...btn, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Talk to us</a>
-          {isAdmin && (
-            <button style={{ ...btnP, opacity: dirty && chosen.length && cat?.billing_configured ? 1 : 0.5, pointerEvents: dirty && chosen.length && cat?.billing_configured ? "auto" : "none" }}
-              disabled={busy} onClick={subscribe}>
-              {busy ? "Opening checkout…" : "Checkout / Update subscription"}
-            </button>
-          )}
-        </div>
+        )}
       </div>
-      {err && <div style={{ fontFamily: mono, fontSize: 12, color: C.red }}>{err}</div>}
-      {cat && !cat.billing_configured && (
-        <div style={{ fontFamily: mono, fontSize: 12, color: C.faint }}>Online checkout isn't configured on this server yet — use “Talk to us” to get set up.</div>
-      )}
 
-      {/* product rows */}
-      {!cat ? <div style={{ color: C.faint, fontSize: 13 }}>Loading plans…</div>
-        : (cat.products || []).map((p) => {
-          const meta = PRODUCT_META[p.key] || { name: p.key, tone: C.amber };
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+        {plan.plans.map((p) => {
+          const on = p.key === plan.key;
           return (
-            <div key={p.key} style={card}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                <span style={{ fontFamily: disp, fontWeight: 800, fontSize: 16 }}>{meta.name}</span>
-                {cat.current_tiers?.[p.key] && <Tag tone="thread">current: {tierByKey[cat.current_tiers[p.key]]?.label}</Tag>}
-                {sel[p.key] && <span style={{ marginLeft: "auto", fontFamily: mono, fontSize: 12, color: meta.tone }}>{money(tierByKey[sel[p.key]]?.monthly || 0)}/mo</span>}
+            <div key={p.key} style={{ ...card, padding: 16, border: `1.5px solid ${on ? C.amber : C.line}`, background: on ? C.amber + "0D" : C.panel }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontFamily: disp, fontWeight: 800, fontSize: 16, color: on ? C.amber : C.ink }}>{p.label}</span>
+                {on && <Tag tone="thread">your plan</Tag>}
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
-                {(cat.tiers || []).map((t) => {
-                  const on = sel[p.key] === t.key;
-                  const configured = p.configured?.[t.key];
-                  return (
-                    <button key={t.key} disabled={!isAdmin} onClick={() => pick(p.key, t.key)}
-                      style={{
-                        textAlign: "left", cursor: isAdmin ? "pointer" : "default",
-                        border: `1.5px solid ${on ? meta.tone : C.line2}`, borderRadius: 11,
-                        background: on ? meta.tone + "14" : "transparent", padding: 14,
-                      }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontFamily: disp, fontWeight: 800, fontSize: 14.5, color: on ? meta.tone : C.ink }}>{t.label}</span>
-                        {on && <span style={{ marginLeft: "auto", color: meta.tone }}>✓</span>}
-                      </div>
-                      <div style={{ fontFamily: mono, fontSize: 20, fontWeight: 700, color: on ? meta.tone : C.ink, marginTop: 6 }}>
-                        {money(t.rate)}<span style={{ fontSize: 10.5, color: C.faint, fontWeight: 400 }}> /user/mo</span>
-                      </div>
-                      <div style={{ fontFamily: mono, fontSize: 11, color: C.faint, marginTop: 3 }}>
-                        up to {t.seats} users · {money(t.monthly)}/mo
-                      </div>
-                      {!configured && <div style={{ fontFamily: mono, fontSize: 10, color: C.red, marginTop: 6 }}>price not configured</div>}
-                    </button>
-                  );
-                })}
-              </div>
+              <div style={{ fontSize: 13, color: C.ink, marginTop: 8 }}>{planRange(p)}</div>
+              <div style={{ fontSize: 12, color: C.faint, marginTop: 2 }}>{fmtGb(p.storage_gb)} storage to start</div>
             </div>
           );
         })}
+      </div>
 
-      <div style={{ fontSize: 12, color: C.faint }}>
-        Each product is billed per its own tier — Pro (10), Gold (50) or Platinum (100 users). Choose any combination across products; the monthly total updates above. Checkout is handled securely by Stripe.
-        {!isAdmin && " Only a company admin can change the subscription."}
+      <div style={{ fontSize: 12, color: C.faint, lineHeight: 1.6 }}>
+        One plan covers every Threadwire product your company uses. Everyone who is active and licensed counts once,
+        whichever products they open. Storage counts the files your company keeps in Threadwire Docs and compliance documents.
+        To move to another plan, use “Change plan” and the Threadwire team will set it up.
+        {!isAdmin && " Only a company admin can ask to change the plan."}
       </div>
     </div>
   );
@@ -1062,6 +1061,16 @@ function SubscriptionsTab() {
     } catch (e) { flash("Update failed"); } finally { setBusy(false); }
   }
 
+  async function changePlan(planKey, storageGb) {
+    if (!org) return;
+    setBusy(true);
+    try {
+      const r = await setCompanyPlan(org.id, planKey, storageGb);
+      setOrgs((os) => os.map((o) => (o.id === org.id ? { ...o, plan: r.key, plan_label: r.label, plan_users: r.users, storage_gb: r.storage_gb, storage_limit_gb: storageGb || null } : o)));
+      flash("Plan updated");
+    } catch (e) { setMsg(e?.message || "Update failed"); setTimeout(() => setMsg(""), 4000); } finally { setBusy(false); }
+  }
+
   async function toggleUser(u, kind, key) {
     const field = kind === "grant" ? "grants" : "restrictions";
     const cur = u[field] || [];
@@ -1076,7 +1085,7 @@ function SubscriptionsTab() {
 
   return (
     <div>
-      <div style={eyebrow}>Platform · product subscriptions</div>
+      <div style={eyebrow}>Platform · company plans and products</div>
       <div style={{ color: C.muted, fontSize: 13.5, lineHeight: 1.6, marginBottom: 20, maxWidth: 760 }}>
         Set each company's baseline products, then grant or restrict per user. A user's effective
         access is <b>(company baseline + personal grants) − personal restrictions</b>. Effective
@@ -1098,7 +1107,7 @@ function SubscriptionsTab() {
               }}>
                 <div style={{ fontSize: 13.5, fontWeight: 600, color: sel === o.id ? C.ink : C.muted }}>{o.legal_name}</div>
                 <div style={{ fontFamily: mono, fontSize: 10.5, color: C.faint }}>
-                  {o.member_count} user(s) · {o.products.length ? o.products.join(", ") : "no products"}
+                  {o.plan_label || "Team"} · {o.users_used ?? o.member_count}{o.plan_users != null ? `/${o.plan_users}` : ""} users · {o.products.length ? o.products.join(", ") : "no products"}
                 </div>
               </button>
             ))}
@@ -1113,6 +1122,27 @@ function SubscriptionsTab() {
               <div style={{ fontFamily: disp, fontWeight: 800, fontSize: 18, marginBottom: 4 }}>{org.legal_name}</div>
               <div style={{ fontFamily: mono, fontSize: 11, color: C.faint, marginBottom: 14 }}>Company baseline — applies to every user in this company</div>
               <ProductChips selected={org.products} onToggle={toggleCompany} disabled={busy} />
+
+              <div style={{ fontFamily: mono, fontSize: 11, color: C.faint, margin: "18px 0 8px" }}>
+                Company plan — {org.users_used ?? 0} licensed users today
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <select style={{ ...inp, width: 260 }} value={org.plan || "team"} disabled={busy}
+                  onChange={(e) => changePlan(e.target.value, e.target.value === "enterprise" ? org.storage_limit_gb : null)}>
+                  <option value="team">Team · 1 to 25 users · 25 GB</option>
+                  <option value="business">Business · 26 to 100 users · 100 GB</option>
+                  <option value="scale">Scale · 101 to 500 users · 500 GB</option>
+                  <option value="enterprise">Enterprise · no user limit · 3 TB+</option>
+                </select>
+                {org.plan === "enterprise" && (
+                  <label style={{ fontSize: 12, color: C.muted, display: "flex", alignItems: "center", gap: 6 }}>
+                    Storage (GB)
+                    <input style={{ ...inp, width: 110 }} type="number" min={3072} step={1024} defaultValue={org.storage_gb}
+                      key={org.id + ":" + org.storage_gb} disabled={busy}
+                      onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v && v !== org.storage_gb) changePlan("enterprise", v); }} />
+                  </label>
+                )}
+              </div>
 
               <div style={{ borderTop: `1px solid ${C.line}`, margin: "20px 0 14px" }} />
               <div style={{ fontFamily: mono, fontSize: 11, color: C.faint, marginBottom: 12 }}>Per-user grants (+) and restrictions (−). Grant adds beyond baseline; restrict removes from baseline.</div>
