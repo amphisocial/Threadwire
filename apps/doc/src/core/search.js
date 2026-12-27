@@ -78,6 +78,7 @@ export function matchesFilter(s, user, o, f = {}, now = Date.now()) {
   if (!f.includeArchived && !f.onlyDeleted && o.archived) return false;
   if (f.type && o.type !== f.type) return false;
   if (f.classId && o.classId !== f.classId) return false;
+  if (Array.isArray(f.classes) && f.classes.length && !f.classes.includes(o.classId)) return false;
   if (f.workflow && (!o.workflow || o.workflow.id !== f.workflow)) return false;
   if (f.state && (!o.workflow || o.workflow.state !== f.state)) return false;
   if (f.checkedOutByMe && o.checkedOutBy !== user.id) return false;

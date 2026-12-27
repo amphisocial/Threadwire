@@ -950,6 +950,21 @@ export const OPS = {
     return { id };
   },
 
+  addTemplate(s, user, a, now) {
+    if (!isAdmin(user)) deny("Only an admin can add a ready-made setup.");
+    const t = TEMPLATES[a.template];
+    if (!t) bad("That setup doesn't exist.");
+    const added = [];
+    for (const x of t.objectTypes) if (!getType(s, x.id)) { s.objectTypes.push(clone(x)); added.push(x.plural); }
+    for (const x of t.props) if (!getProp(s, x.id)) s.props.push(clone(x));
+    for (const x of t.workflows) if (!getWorkflow(s, x.id)) s.workflows.push(clone(x));
+    for (const x of t.classes) if (!getClass(s, x.id)) { s.classes.push({ defaultAcl: null, ...clone(x) }); added.push(x.name); }
+    for (const x of t.views) if (!s.views.some((v) => v.id === x.id)) s.views.push({ builtin: false, shared: true, owner: user.id, ...clone(x) });
+    s.settings.templates = [...new Set([...(s.settings.templates || []), a.template])];
+    audit(s, user, "structure-changed", null, `Added ${t.name}`, now);
+    return { added };
+  },
+
   saveSettings(s, user, a, now) {
     if (!isAdmin(user)) deny("Only an admin can change settings.");
     if (typeof a.duplicateDetection === "boolean") s.settings.duplicateDetection = a.duplicateDetection;
@@ -998,6 +1013,67 @@ export function retentionDue(s, o) {
   if (Number.isNaN(d.getTime())) return null;
   d.setUTCFullYear(d.getUTCFullYear() + cls.retention.years);
   return d.toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// Ready-made setups an admin can add to a vault. Each one only adds what is
+// missing, so adding it twice changes nothing and nothing already there is
+// overwritten. They are ordinary object types, classes and workflows, so an
+// admin can rename or change any part afterwards.
+// ---------------------------------------------------------------------------
+
+export const TEMPLATES = {
+  customer_revisions: {
+    name: "Customer drawings, revisions and shipments",
+    summary: "For shops that build to their customers' drawings: keep each customer part, the drawing and BOM revisions the customer sends, which revision is released for build, and what was built and shipped at which revision.",
+    objectTypes: [
+      { id: "product", name: "Product", plural: "Products", icon: "box", hasFiles: false },
+      { id: "shipment", name: "Shipment", plural: "Shipments", icon: "truck", hasFiles: true },
+    ],
+    props: [
+      { id: "p_product", name: "Product", type: "lookup", lookup: "product", multi: false },
+      { id: "p_partno", name: "Customer part number", type: "text" },
+      { id: "p_revision", name: "Revision", type: "text" },
+      { id: "p_docnumber", name: "Document number", type: "text" },
+      { id: "p_revbuilt", name: "Revision built", type: "text" },
+      { id: "p_qty", name: "Quantity", type: "number" },
+      { id: "p_shipdate", name: "Ship date", type: "date" },
+      { id: "p_order", name: "Customer order", type: "text" },
+      { id: "p_lot", name: "Lot or serial numbers", type: "text" },
+    ],
+    workflows: [
+      {
+        id: "wf_custrev",
+        name: "Customer revision",
+        states: [
+          { id: "received", name: "Received from customer", color: "#7AA7FF" },
+          { id: "released", name: "Released for build", color: "#2BC4B0", locked: true },
+          { id: "stopped", name: "No longer built", color: "#5B6577", locked: true, final: true },
+        ],
+        transitions: [
+          { id: "t_cr_release", from: "received", to: "released", name: "Release for build", signature: "Released for build", approverOnly: true, assign: null },
+          { id: "t_cr_newrev", from: "released", to: "received", name: "New revision from customer" },
+          { id: "t_cr_stop", from: "released", to: "stopped", name: "Stop building this part" },
+          { id: "t_cr_restart", from: "stopped", to: "received", name: "Build it again", adminOnly: true },
+        ],
+      },
+    ],
+    classes: [
+      { id: "c_product", type: "product", name: "Product", props: ["p_customer", "p_partno", "p_owner", "p_status"], required: ["p_customer", "p_partno"], workflow: null },
+      { id: "c_custdrawing", type: "document", name: "Customer drawing", props: ["p_customer", "p_product", "p_docnumber", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", retention: { basis: "created", years: 10, action: "review" }, keywords: "drawing dwg print customer part number revision rev tolerance dimension material finish" },
+      { id: "c_custbom", type: "document", name: "Customer BOM", props: ["p_customer", "p_product", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", retention: { basis: "created", years: 10, action: "review" }, keywords: "bom bill of materials item part number qty quantity description find number" },
+      { id: "c_shipment", type: "shipment", name: "Shipment", props: ["p_customer", "p_product", "p_revbuilt", "p_qty", "p_shipdate", "p_order", "p_lot"], required: ["p_customer", "p_product", "p_revbuilt", "p_qty", "p_shipdate"], workflow: null, retention: { basis: "created", years: 10, action: "review" }, keywords: "packing list certificate of conformance coc shipped ship date lot serial" },
+    ],
+    views: [
+      { id: "v_products", name: "Products by customer", filter: { type: "product" }, groupBy: ["p_customer"] },
+      { id: "v_byproduct", name: "Drawings and BOMs by product", filter: { type: "document", classes: ["c_custdrawing", "c_custbom"] }, groupBy: ["p_customer", "p_product"] },
+      { id: "v_shipments", name: "Shipments by customer", filter: { type: "shipment" }, groupBy: ["p_customer", "p_product"] },
+    ],
+  },
+};
+
+export function templateAdded(s, key) {
+  return ((s.settings && s.settings.templates) || []).includes(key);
 }
 
 export function applyOp(state, user, op, args, now = Date.now()) {

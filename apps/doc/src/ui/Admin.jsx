@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Download, Trash2 } from "lucide-react";
 import { useApp, Modal, fmtDate } from "./common.jsx";
-import { userName, retentionDue, uid } from "../core/vault.js";
+import { userName, retentionDue, uid, TEMPLATES, templateAdded } from "../core/vault.js";
 import { describe } from "./Home.jsx";
 
 const TABS = [
@@ -419,6 +419,14 @@ function VaultSettings() {
         <label>AI suggestions</label>
         <label className="check"><input type="checkbox" checked={state.settings.aiSuggestions} onChange={(e) => run("saveSettings", { aiSuggestions: e.target.checked }, "Saved.")} /> Fill in class and details from a new file's text</label>
       </div>
+      <h2 style={{ marginTop: 24 }}>Ready-made setups</h2>
+      <p className="small mute" style={{ marginTop: -6 }}>Each one adds object types, classes, a workflow and views that you can rename or change afterwards. Nothing you already have is changed.</p>
+      {Object.entries(TEMPLATES).map(([k, t]) => (
+        <div key={k} className="row between" style={{ padding: "10px 0", borderTop: "1px solid var(--line)", gap: 14, alignItems: "start" }}>
+          <div><div>{t.name}</div><div className="small mute">{t.summary}</div></div>
+          {templateAdded(state, k) ? <span className="chip teal">Added</span> : <button className="btn sm" onClick={() => run("addTemplate", { template: k }, `${t.name} added. Find it under New and in Reports.`)}>Add</button>}
+        </div>
+      ))}
     </div>
   );
 }

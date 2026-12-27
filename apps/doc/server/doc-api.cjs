@@ -586,6 +586,7 @@ async function route(req, res) {
         // The example structure: object types, properties, classes and workflows.
         for (const k of ["objectTypes", "props", "workflows", "classes"]) st[k] = demo[k];
         st.views = demo.views.concat(st.views.filter((v) => !v.builtin && !demo.views.some((d) => d.id === v.id)));
+        st.settings.templates = [...new Set([...(st.settings.templates || []), ...((demo.settings && demo.settings.templates) || [])])];
         // Example people join the people already here; the admins here approve too.
         for (const u of demo.users) if (!core.vault.getUser(st, u.id)) st.users.push(u);
         for (const g of demo.groups) {

@@ -9,6 +9,7 @@ import {
 } from "../core/vault.js";
 import { relationships } from "../core/search.js";
 import { diffLines, diffStats } from "../core/diff.js";
+import { bomDiff } from "../core/bom.js";
 import { summarize, keyInfo, suggestMetadata } from "../core/ai.js";
 import { readFile } from "../core/extract.js";
 import { describe } from "./Home.jsx";
@@ -461,19 +462,41 @@ function Compare({ obj, a, b }) {
   const tb = vb.files.map((f) => f.text).join("\n");
   const d = useMemo(() => diffLines(ta, tb), [ta, tb]);
   const st = diffStats(d);
+  const bom = useMemo(() => (ta !== tb ? bomDiff(ta, tb) : null), [ta, tb]);
   const propChanges = [...new Set([...Object.keys(va.props), ...Object.keys(vb.props)])].filter((k) => JSON.stringify(va.props[k]) !== JSON.stringify(vb.props[k]));
   return (
     <div style={{ marginTop: 16 }}>
       <h3><GitCompare size={14} style={{ verticalAlign: -2 }} /> Version {a} compared with version {b}</h3>
       {va.title !== vb.title && <p className="small">Name: <s>{va.title}</s> → {vb.title}</p>}
       {propChanges.map((k) => <div key={k} className="small">{state.props.find((p) => p.id === k)?.name || k}: <s className="mute">{displayValue(state, k, va.props[k]) || "not set"}</s> → {displayValue(state, k, vb.props[k]) || "not set"}</div>)}
-      {ta === tb ? <p className="mute small">The file text is the same in both.</p> : (
+      {bom && <BomChanges bom={bom} />}
+      {ta === tb ? <p className="mute small">The file text is the same in both.</p> : bom ? null : (
         <>
           <p className="small mute">{st.add} lines added, {st.del} removed.</p>
           <div className="preview diff" style={{ padding: "8px 0" }}>
             {d.filter((x, i) => x.t !== "same" || d.slice(Math.max(0, i - 2), i + 3).some((y) => y.t !== "same")).map((x, i) => <div key={i} className={x.t === "add" ? "add" : x.t === "del" ? "del" : ""}>{x.t === "add" ? "+ " : x.t === "del" ? "− " : "  "}{x.text}</div>)}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// Part-by-part changes between two revisions of a bill of materials.
+function BomChanges({ bom }) {
+  const n = bom.added.length + bom.removed.length + bom.changed.length;
+  return (
+    <div style={{ marginTop: 8 }}>
+      <p className="small">{n === 0 ? "The parts and quantities are the same in both." : `${bom.added.length} parts added, ${bom.removed.length} removed, ${bom.changed.length} changed. ${bom.same} unchanged.`}</p>
+      {n > 0 && (
+        <table className="list">
+          <thead><tr><th>Part</th><th>Change</th><th className="hide-sm">Description</th></tr></thead>
+          <tbody>
+            {bom.added.map((x) => <tr key={"a" + x.pn}><td>{x.pn}</td><td><span className="chip teal">Added</span> qty {x.qty}</td><td className="hide-sm small mute">{x.desc}</td></tr>)}
+            {bom.removed.map((x) => <tr key={"r" + x.pn}><td>{x.pn}</td><td><span className="chip red">Removed</span> was qty {x.qty}</td><td className="hide-sm small mute">{x.desc}</td></tr>)}
+            {bom.changed.map((x) => <tr key={"c" + x.pn}><td>{x.pn}</td><td><span className="chip amber">Changed</span> {x.from === x.to ? `qty ${x.to}` : `qty ${x.from} → ${x.to}`}</td><td className="hide-sm small mute">{x.descFrom ? <><s>{x.descFrom}</s> → </> : null}{x.desc}</td></tr>)}
+          </tbody>
+        </table>
       )}
     </div>
   );
