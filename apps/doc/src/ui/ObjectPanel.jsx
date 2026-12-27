@@ -48,7 +48,7 @@ export default function ObjectPanel({ id, onClose, initialTab }) {
 
   return (
     <>
-      <div className="modal-bg" style={{ background: "rgba(0,0,0,.35)", zIndex: 39 }} onMouseDown={onClose} />
+      <div className="modal-bg" style={{ background: "var(--scrim)", zIndex: 39 }} onMouseDown={onClose} />
       <section className="panel" aria-label={obj.title}>
         <div className="panel-head">
           <FileBadge name={cur.files[0] && cur.files[0].name} type={obj.type} />
@@ -284,7 +284,7 @@ function Workflow({ obj }) {
         <>
           <div className="row wrap" style={{ gap: 6, marginBottom: 14 }}>
             {wf.states.map((s) => (
-              <span key={s.id} className="chip" style={s.id === st.id ? { borderColor: s.color, color: "var(--ink)", background: "rgba(255,255,255,.04)" } : { opacity: 0.55 }}>
+              <span key={s.id} className="chip" style={s.id === st.id ? { borderColor: s.color, color: "var(--ink)", background: "var(--hover)" } : { opacity: 0.55 }}>
                 <i style={{ background: s.color }} />{s.name}{s.locked ? " (locked)" : ""}
               </span>
             ))}

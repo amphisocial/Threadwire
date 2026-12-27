@@ -4,7 +4,10 @@ import App from "./ui/App.jsx";
 import SignIn from "./ui/SignIn.jsx";
 import SharedView from "./ui/SharedView.jsx";
 import { CSS } from "./ui/styles.js";
+import { applyTheme } from "./ui/theme.js";
 import { LocalVault, ServerVault, detect, store } from "./store/adapters.js";
+
+applyTheme();
 
 function Boot() {
   const [st, setSt] = useState({ phase: "loading" });

@@ -40,7 +40,7 @@ function ThreadCanvas() {
           ctx.strokeStyle = "rgba(43,196,176,0.25)";
           ctx.beginPath(); ctx.arc(p.x, p.y, n.r + 6 + Math.sin(t * 3 + i) * 2, 0, 6.28); ctx.stroke();
         } else {
-          ctx.fillStyle = "rgba(232,237,242,0.55)";
+          ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "rgba(17,24,39,0.28)" : "rgba(232,237,242,0.55)";
           ctx.fillRect(p.x - n.r, p.y - n.r * 1.3, n.r * 2, n.r * 2.6);
         }
       });

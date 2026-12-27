@@ -30,7 +30,7 @@ export default function SignIn() {
   return (
     <>
       <style>{CSS}</style>
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "radial-gradient(900px 400px at 70% -10%, rgba(43,196,176,.14), transparent 60%), #05070A" }}>
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "radial-gradient(900px 400px at 70% -10%, rgba(43,196,176,.14), transparent 60%), var(--bg)" }}>
         <form onSubmit={submit} className="card" style={{ width: "min(400px,100%)", padding: 28 }}>
           <div className="dm-brand" style={{ padding: 0, marginBottom: 18 }}>
             <span className="dm-mark">T</span>

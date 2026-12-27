@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Home as HomeIcon, Search as SearchIcon, FolderTree, Inbox, Lock, Star, MessageSquare, BarChart3, Settings, Trash2, Bell, Plus,
-  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Layers, RotateCcw,
+  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Layers, RotateCcw, Sun, Moon,
 } from "lucide-react";
 import { Ctx, ago, askBox } from "./common.jsx";
 import { CSS } from "./styles.js";
+import { getTheme, setTheme } from "./theme.js";
 import Home from "./Home.jsx";
 import SearchPage from "./Search.jsx";
 import Browse from "./Browse.jsx";
@@ -34,6 +35,7 @@ export default function App({ vault }) {
   const [newDoc, setNewDoc] = useState(null);
   const [toast, setToast] = useState(null);
   const [bell, setBell] = useState(false);
+  const [theme, setThemeState] = useState(getTheme);
   const [who, setWho] = useState(false);
   const [side, setSide] = useState(false);
   const [q, setQ] = useState("");
@@ -151,6 +153,10 @@ export default function App({ vault }) {
               <input placeholder='Search names, contents and metadata. Try: torque  or  class:contract customer:harbor' value={q} onChange={(e) => setQ(e.target.value)} />
             </form>
             <div className="grow" />
+            <button className="iconbtn" onClick={() => { const t = theme === "light" ? "dark" : "light"; setTheme(t); setThemeState(t); }}
+              aria-label={theme === "light" ? "Switch to dark background" : "Switch to white background"} title={theme === "light" ? "Dark background" : "White background"}>
+              {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
             <div style={{ position: "relative" }}>
               <button className="iconbtn" onClick={() => { setBell((x) => !x); if (unread) vault.op("readNotifications", {}).catch(() => {}); }} aria-label="Notifications">
                 <Bell size={18} />{unread ? <span className="dot" /> : null}
