@@ -64,6 +64,8 @@ export default function ObjectPanel({ id, onClose, initialTab }) {
               {obj.archived && <span className="chip amber">Archived</span>}
               {obj.deleted && <span className="chip red">Deleted</span>}
               {obj.isTemplate && <span className="chip teal">Template</span>}
+              {obj.portal && <span className="chip teal">In customer portal</span>}
+              {(state.users.find((u) => u.id === obj.createdBy) || {}).role === "portal" && <span className="chip">Sent by customer</span>}
             </div>
           </div>
           <button className="iconbtn" onClick={() => run("favorite", { id })} aria-label={fav ? "Remove from favorites" : "Add to favorites"}><Star size={18} fill={fav ? "var(--amber)" : "none"} color={fav ? "var(--amber)" : undefined} /></button>
@@ -376,7 +378,7 @@ function TransitionDialog({ obj, t, onClose }) {
         <div style={{ marginBottom: 12 }}>
           <h3>Who should review it</h3>
           <div className="row wrap">
-            {state.users.filter((u) => u.id !== user.id).map((u) => (
+            {state.users.filter((u) => u.id !== user.id && u.role !== "portal").map((u) => (
               <label key={u.id} className="check"><input type="checkbox" checked={assignees.includes(u.id)} onChange={(e) => setAssignees((a) => (e.target.checked ? [...a, u.id] : a.filter((x) => x !== u.id)))} /> {u.name}</label>
             ))}
           </div>
@@ -411,7 +413,7 @@ function AssignDialog({ obj, onClose }) {
       <div className="kv">
         <label>What to do</label><input value={title} onChange={(e) => setTitle(e.target.value)} />
         <label>Who</label>
-        <div className="row wrap">{state.users.map((u) => <label key={u.id} className="check"><input type="checkbox" checked={who.includes(u.id)} onChange={(e) => setWho((a) => (e.target.checked ? [...a, u.id] : a.filter((x) => x !== u.id)))} /> {u.id === user.id ? "Me" : u.name}</label>)}</div>
+        <div className="row wrap">{state.users.filter((u) => u.role !== "portal").map((u) => <label key={u.id} className="check"><input type="checkbox" checked={who.includes(u.id)} onChange={(e) => setWho((a) => (e.target.checked ? [...a, u.id] : a.filter((x) => x !== u.id)))} /> {u.id === user.id ? "Me" : u.name}</label>)}</div>
         <label>Due</label><input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
       </div>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
@@ -658,7 +660,7 @@ const PRINCIPALS = (state) => [
   ["everyone", "Everyone"],
   ["role:admin", "Admins"],
   ...state.groups.map((g) => ["group:" + g.id, g.name + " group"]),
-  ...state.users.map((u) => ["user:" + u.id, u.name]),
+  ...state.users.filter((u) => u.role !== "portal").map((u) => ["user:" + u.id, u.name]),
 ];
 
 function Access({ obj, onClose }) {
@@ -689,8 +691,28 @@ function Access({ obj, onClose }) {
     const url = vault.shareUrl(r.token);
     try { await navigator.clipboard.writeText(url); say("Link copied. Anyone with it can download this file until it expires."); } catch { say("Link made. Copy it from the list below."); }
   };
+  const custs = (obj.props.p_customer || []).map((c) => state.objects[c]?.title || "a customer");
+  const mayShare = isAdmin(user) || obj.createdBy === user.id || edit.some((p) => p === "everyone" || p === "user:" + user.id || (p === "role:admin" && isAdmin(user)) || (p.startsWith("group:") && (state.groups.find((g) => "group:" + g.id === p)?.members || []).includes(user.id)));
   return (
     <div>
+      {!obj.isTemplate && !obj.deleted && (
+        <div className="card tight" style={{ marginBottom: 16 }}>
+          <div className="row between" style={{ gap: 10 }}>
+            <div>
+              <b>Share in customer portal</b>
+              <div className="small mute">
+                {custs.length === 0 ? "Pick the customer in Details first."
+                  : custs.length > 1 ? `This names ${custs.length} customers. Keep just one before you share it, so no customer sees another's files.`
+                  : obj.portal ? `People from ${custs[0]} can see and download this in their portal.` : `Only people from ${custs[0]} would see it, nobody else.`}
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={!!obj.portal} disabled={!mayShare || (!obj.portal && custs.length !== 1)}
+                onChange={(e) => run("setPortal", { id: obj.id, on: e.target.checked }, e.target.checked ? `Shared with ${custs[0]}.` : "No longer in the customer portal.")} /> {obj.portal ? "Shared" : "Off"}
+            </label>
+          </div>
+        </div>
+      )}
       <h3>Who can see and change it</h3>
       <p className="small mute" style={{ marginTop: 0 }}>{obj.acl ? "This document has its own access list." : `This follows the ${getClass(state, obj.classId)?.name} class default.`}</p>
       <div className="kv">

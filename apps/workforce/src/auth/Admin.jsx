@@ -9,6 +9,7 @@ import {
   updateSettings, loadSampleDataset, sampleCsvUrl,
   platformOrgs, setCompanyProducts, platformOrgUsers, setUserProducts,
   setMemberAllocation, approveMember, companyPlan, setCompanyPlan,
+  resetTwoStep,
 } from "../lib/api.js";
 
 /* Size and plan helpers shared by the License and Users tabs. */
@@ -557,6 +558,17 @@ function UserManagementTab({ isAdmin }) {
                         </span>
                       </div>
                       <div style={{ fontFamily: mono, fontSize: 10.5, color: C.faint }}>{m.email}</div>
+                      <div style={{ fontSize: 11, color: m.two_step ? C.green : C.faint, marginTop: 2 }}>
+                        {m.two_step ? "Two-step sign-in on" : "Sets up two-step sign-in at next sign-in"}
+                        {m.two_step && isAdmin && (
+                          <span style={{ color: C.faint, marginLeft: 8, cursor: "pointer", textDecoration: "underline" }}
+                            title="For a lost phone. They sign in with their password and set up two-step again."
+                            onClick={async () => {
+                              if (!window.confirm(`Reset two-step sign-in for ${m.full_name || m.email}? They'll be signed out and set it up again next time they sign in.`)) return;
+                              try { await resetTwoStep(m.id); await load(); } catch (e) { setError(e.message || "Could not reset two-step sign-in."); }
+                            }}>Reset</span>
+                        )}
+                      </div>
                     </div>
                     <button style={{ ...btn, padding: "6px 9px", fontSize: 11, justifyContent: "center",
                       color: hasLicense ? C.green : C.faint, borderColor: hasLicense ? C.green : C.line2 }}

@@ -76,6 +76,24 @@ function tx(db, store, mode, fn) {
   });
 }
 
+// In the browser demo only: one buyer from a customer in the customer portal,
+// with that customer's part shared, so the portal can be tried by switching
+// to them. Real vaults never get this person.
+export const DEMO_PORTAL_ID = "buyer@harbormarine.example";
+function addDemoPortal(s) {
+  const cust = Object.values(s.objects).find((o) => o.type === "customer" && o.title === "Harbor Marine Inc.");
+  const admin = s.users.find((u) => u.role === "admin");
+  if (!cust || !admin || getUser(s, DEMO_PORTAL_ID)) return;
+  s.users.push({ id: DEMO_PORTAL_ID, name: "Dana Whitfield", role: "portal", customer: cust.id });
+  const now = Date.now();
+  for (const o of Object.values(s.objects)) {
+    const cs = (o.props && o.props.p_customer) || [];
+    if (cs.length === 1 && cs[0] === cust.id && ["c_custdrawing", "c_custbom", "c_shipment"].includes(o.classId)) {
+      try { applyOp(s, admin, "setPortal", { id: o.id, on: true }, now); } catch { /* skip */ }
+    }
+  }
+}
+
 export class LocalVault extends Emitter {
   mode = "local";
   async init() {
@@ -91,6 +109,7 @@ export class LocalVault extends Emitter {
   }
   async seed() {
     const s = await buildDemoVault({ putBlob: (text, mime) => this.putBlobRaw(new Blob([text], { type: mime })) });
+    addDemoPortal(s);
     await tx(this.db, "kv", "readwrite", (st) => st.put(s, "vault"));
     return s;
   }

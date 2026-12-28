@@ -68,6 +68,12 @@ try {
   const d0 = docs[0], d1 = docs[1], d2 = docs[2];
   const step = async (label, fn) => { fn(); idx = await write(idx, s); same(label, plain(s), await read()); };
   await step("comment", () => vault.applyOp(s, alex, "comment", { id: d0.id, text: "Looks right to me." }));
+  await step("customer portal person and shared record", () => {
+    const cust = Object.values(s.objects).find((o) => o.type === "customer");
+    vault.ensureUser(s, { id: "buyer@customer.example", name: "Portal Buyer", role: "portal", customer: cust.id });
+    const doc = Object.values(s.objects).find((o) => o.type === "document" && vault.customersOf(o).length === 1);
+    vault.applyOp(s, alex, "setPortal", { id: doc.id, on: true });
+  });
   await step("favorite", () => vault.applyOp(s, sam, "favorite", { id: d0.id }));
   await step("metadata change", () => vault.applyOp(s, alex, "updateMetadata", { id: d1.id, props: { p_revision: "Z" }, comment: "rev Z" }));
   await step("permissions on one record", () => vault.applyOp(s, alex, "setAcl", { id: d1.id, acl: { read: ["g_approvers"], edit: [alex.id] } }));

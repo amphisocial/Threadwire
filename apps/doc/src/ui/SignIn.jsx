@@ -8,6 +8,7 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [mfa, setMfa] = useState(false);
+  const [setup, setSetup] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +20,7 @@ export default function SignIn() {
       const r = mfa ? await post("/api/auth/mfa/verify", { code }) : await post("/api/auth/login", { email, password });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.detail || "That didn't work. Check your details and try again.");
-      if (!mfa && body.mfa_required) { setMfa(true); setBusy(false); return; }
+      if (!mfa && body.mfa_required) { setSetup(body.mfa_setup || null); setMfa(true); setBusy(false); return; }
       location.reload();
     } catch (e2) {
       setErr(e2.message);
@@ -45,6 +46,15 @@ export default function SignIn() {
             </>
           ) : (
             <>
+              {setup && (
+                <div style={{ marginBottom: 14 }}>
+                  <p className="small" style={{ marginTop: 0 }}>Two-step sign-in is required. Scan this with an authenticator app, then enter the code it shows.</p>
+                  <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+                    <div style={{ width: 132, height: 132, background: "#fff", borderRadius: 8, padding: 6, flexShrink: 0 }} dangerouslySetInnerHTML={{ __html: String(setup.qr_svg || "").replace(/svg:/g, "") }} />
+                    <div className="small mute">Can't scan? Key:<br /><code style={{ wordBreak: "break-all" }}>{setup.secret}</code></div>
+                  </div>
+                </div>
+              )}
               <label className="small mute">The 6-digit code from your authenticator app</label>
               <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
             </>

@@ -186,7 +186,7 @@ export default function App({ vault }) {
                       <div className="it mute small" style={{ cursor: "default" }}>Try the demo as someone else:</div>
                       {state.users.map((u) => (
                         <div key={u.id} className="it" onClick={() => { vault.switchUser(u.id); setWho(false); say(`You're now ${u.name}.`); }}>
-                          {u.name} <span className="mute small">{(vault.people().find((p) => p.id === u.id) || {}).title || ""}{u.role === "admin" ? ", admin" : ""}</span>
+                          {u.name} <span className="mute small">{(vault.people().find((p) => p.id === u.id) || {}).title || ""}{u.role === "admin" ? ", admin" : ""}{u.role === "portal" ? `${state.objects[u.customer]?.title || "Customer"}, customer portal` : ""}</span>
                         </div>
                       ))}
                     </>

@@ -234,7 +234,28 @@ export function isAdmin(user) {
   return !!user && user.role === "admin";
 }
 
+// Someone from one of the company's customers, signed in to the customer
+// portal. They see only what is shared with their own company, and can add
+// files only to classes the admin opened to the portal.
+export function isPortal(user) {
+  return !!user && user.role === "portal";
+}
+
+export const customersOf = (o) => [].concat((o && o.props && o.props.p_customer) || []);
+
+function portalCanRead(s, user, obj) {
+  if (obj.deleted || obj.isTemplate || !user.customer) return false;
+  if (obj.id === user.customer) return true;
+  // Only records that belong to this one customer and no other, so one
+  // customer's drawings can never show up for another.
+  const cs = customersOf(obj);
+  if (cs.length !== 1 || cs[0] !== user.customer) return false;
+  if (obj.type === "product") return true;
+  return obj.createdBy === user.id || obj.portal === true;
+}
+
 function principalMatches(s, user, p) {
+  if (isPortal(user)) return false;
   if (p === "everyone") return true;
   if (p === "role:admin") return isAdmin(user);
   if (p.startsWith("user:")) return p.slice(5) === user.id;
@@ -254,6 +275,7 @@ export function effectiveAcl(s, obj) {
 
 export function canRead(s, user, obj) {
   if (!user || !obj) return false;
+  if (isPortal(user)) return portalCanRead(s, user, obj);
   if (isAdmin(user) || obj.createdBy === user.id) return true;
   const acl = effectiveAcl(s, obj);
   return [...(acl.read || []), ...(acl.edit || [])].some((p) => principalMatches(s, user, p));
@@ -261,6 +283,7 @@ export function canRead(s, user, obj) {
 
 export function canEdit(s, user, obj) {
   if (!user || !obj || obj.deleted) return false;
+  if (isPortal(user)) return false;
   // A locked state (approved, effective, active) stops edits for everyone,
   // admins too. Move it back in its workflow to change it.
   const st = stateOf(s, obj);
@@ -271,6 +294,7 @@ export function canEdit(s, user, obj) {
 }
 
 export function isApprover(s, user) {
+  if (isPortal(user)) return false;
   if (isAdmin(user)) return true;
   const g = s.groups.find((x) => x.id === "g_approvers");
   return !!g && g.members.includes(user.id);
@@ -436,7 +460,7 @@ function startAssignment(s, user, obj, { assignees, title, kind, due, transition
 function approverIds(s) {
   const g = s.groups.find((x) => x.id === "g_approvers");
   const ids = g && g.members.length ? g.members : s.users.filter((u) => u.role === "admin").map((u) => u.id);
-  return ids;
+  return ids.filter((id) => !isPortal(getUser(s, id)));
 }
 
 export const OPS = {
@@ -448,6 +472,22 @@ export const OPS = {
     if (!cls || cls.type !== type.id) bad("Pick a class for this " + type.name.toLowerCase() + ".");
     const title = String(a.title || "").trim().slice(0, 300);
     if (!title) bad("Give it a name.");
+    const portal = isPortal(user);
+    if (portal) {
+      if (!cls.portalUpload) deny("You can't add that kind of document here.");
+      if (!getProp(s, "p_customer") || !cls.props.includes("p_customer")) deny("You can't add that kind of document here.");
+      a = { ...a, acl: null, isTemplate: false, workflow: undefined, props: { ...(a.props || {}), p_customer: [user.customer] } };
+      // Links to other records (a product, say) must be ones this customer can see.
+      for (const pid of cls.props) {
+        const pd = getProp(s, pid);
+        if (pd && pd.type === "user") { delete a.props[pid]; continue; } // staff names aren't picked from the portal
+        if (!pd || pd.type !== "lookup" || pid === "p_customer" || a.props[pid] == null || a.props[pid] === "") continue;
+        for (const id of [].concat(a.props[pid])) {
+          const o = s.objects[id];
+          if (!o || !portalCanRead(s, user, o)) deny("You can't link to that.");
+        }
+      }
+    }
     const props = cleanProps(s, cls, a.props);
     if (cls.props.includes("p_owner") && !props.p_owner) props.p_owner = user.id;
     checkRequired(s, cls, props);
@@ -475,6 +515,7 @@ export const OPS = {
       archived: false,
       isTemplate: !!a.isTemplate,
       retention: null,
+      portal: portal ? true : !!a.portal,
     };
     s.objects[id] = obj;
     newVersion(s, user, obj, { files, props, title, comment: a.comment || "Created" }, now);
@@ -483,10 +524,16 @@ export const OPS = {
       const wf = getWorkflow(s, wfId);
       obj.workflow = { id: wf.id, state: wf.states[0].id, history: [{ at: iso(now), by: user.id, to: wf.states[0].id, name: "Started" }] };
     }
-    const dups = s.settings.duplicateDetection ? findDuplicates(s, files, id) : [];
+    const dups = s.settings.duplicateDetection && !portal ? findDuplicates(s, files, id) : [];
     audit(s, user, "created", obj, `${cls.name}${files.length ? ", " + files.map((f) => f.name).join(", ") : ""}`, now);
     if (dups.length) audit(s, user, "duplicate-detected", obj, "Same file as " + dups.map((d) => s.objects[d].title).join(", "), now);
     touchRecent(s, user, obj);
+    if (portal) {
+      // Tell the people who look after this customer that something came in.
+      const cust = s.objects[user.customer];
+      const to = cust && cust.props.p_owner ? [cust.props.p_owner] : s.users.filter((u) => u.role === "admin").map((u) => u.id);
+      for (const t of to) notify(s, t, `${userName(s, user.id)} from ${cust ? cust.title : "a customer"} added ${title} in the customer portal`, obj, now, user.id);
+    }
     return { id, duplicates: dups };
   },
 
@@ -649,7 +696,7 @@ export const OPS = {
     }
     if (st.requireAck) {
       obj.acks = obj.acks.filter((k) => k.v === currentVersion(obj).v);
-      const everyone = s.users.map((u) => u.id).filter((id) => id !== user.id);
+      const everyone = s.users.filter((u) => !isPortal(u)).map((u) => u.id).filter((id) => id !== user.id);
       startAssignment(s, user, obj, { assignees: everyone, title: `Read and acknowledge: ${obj.title}`, kind: "ack" }, now);
     }
     const owner = obj.props.p_owner || obj.createdBy;
@@ -878,6 +925,7 @@ export const OPS = {
       retention: a.retention && a.retention.years ? { basis: a.retention.basis || "created", years: Math.max(1, Math.min(100, Number(a.retention.years))), action: ["archive", "review"].includes(a.retention.action) ? a.retention.action : "review" } : null,
       keywords: String(a.keywords || "").slice(0, 600),
       defaultAcl: a.defaultAcl ? normalizeAcl(a.defaultAcl) : null,
+      portalUpload: !!a.portalUpload,
     };
     const i = s.classes.findIndex((x) => x.id === c.id);
     if (i >= 0) s.classes[i] = c;
@@ -927,7 +975,7 @@ export const OPS = {
     if (!isAdmin(user)) deny("Only an admin can change groups.");
     const name = String(a.name || "").trim().slice(0, 60);
     if (!name) bad("Give the group a name.");
-    const g = { id: a.id || uid("g"), name, members: (a.members || []).filter((id) => getUser(s, id)) };
+    const g = { id: a.id || uid("g"), name, members: (a.members || []).filter((id) => getUser(s, id) && !isPortal(getUser(s, id))) };
     const i = s.groups.findIndex((x) => x.id === g.id);
     if (i >= 0) s.groups[i] = g;
     else s.groups.push(g);
@@ -942,12 +990,28 @@ export const OPS = {
     const id = String(a.id || "").trim().toLowerCase().slice(0, 200);
     if (!/^[^@\s]+@[^@\s]+$/.test(id)) bad("Enter an email address.");
     const name = String(a.name || id.split("@")[0]).trim().slice(0, 80);
+    if (isPortal(getUser(s, id))) bad("That person uses the customer portal. Manage them under Customer portal.");
     const u = { id, name, role: a.role === "admin" ? "admin" : "member" };
     const i = s.users.findIndex((x) => x.id === id);
     if (i >= 0) s.users[i] = { ...s.users[i], ...u };
     else s.users.push(u);
     audit(s, user, "user-changed", null, `${u.name} (${u.role})`, now);
     return { id };
+  },
+
+  // Share a record with the customer it belongs to, in the customer portal.
+  setPortal(s, user, a, now) {
+    const obj = mustObj(s, a.id);
+    if (isPortal(user) || !canRead(s, user, obj)) deny("You can't share this.");
+    const acl = effectiveAcl(s, obj);
+    const may = isAdmin(user) || obj.createdBy === user.id || (acl.edit || []).some((p) => principalMatches(s, user, p));
+    if (!may) deny("You can't share this with the customer.");
+    const on = !!a.on;
+    if (on && !customersOf(obj).length) bad("Pick the customer in its details first, so the portal knows who may see it.");
+    if (on && customersOf(obj).length > 1) bad("This is linked to more than one customer. Keep just one customer on it before you share it, so no customer sees another's files.");
+    obj.portal = on;
+    audit(s, user, on ? "shared-in-portal" : "unshared-in-portal", obj, customersOf(obj).map((id) => s.objects[id]?.title || id).join(", "), now);
+    return { id: obj.id, portal: on };
   },
 
   addTemplate(s, user, a, now) {
@@ -1060,8 +1124,8 @@ export const TEMPLATES = {
     ],
     classes: [
       { id: "c_product", type: "product", name: "Product", props: ["p_customer", "p_partno", "p_owner", "p_status"], required: ["p_customer", "p_partno"], workflow: null },
-      { id: "c_custdrawing", type: "document", name: "Customer drawing", props: ["p_customer", "p_product", "p_docnumber", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", retention: { basis: "created", years: 10, action: "review" }, keywords: "drawing dwg print customer part number revision rev tolerance dimension material finish" },
-      { id: "c_custbom", type: "document", name: "Customer BOM", props: ["p_customer", "p_product", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", retention: { basis: "created", years: 10, action: "review" }, keywords: "bom bill of materials item part number qty quantity description find number" },
+      { id: "c_custdrawing", type: "document", name: "Customer drawing", props: ["p_customer", "p_product", "p_docnumber", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", portalUpload: true, retention: { basis: "created", years: 10, action: "review" }, keywords: "drawing dwg print customer part number revision rev tolerance dimension material finish" },
+      { id: "c_custbom", type: "document", name: "Customer BOM", props: ["p_customer", "p_product", "p_revision", "p_owner"], required: ["p_customer", "p_product", "p_revision"], workflow: "wf_custrev", portalUpload: true, retention: { basis: "created", years: 10, action: "review" }, keywords: "bom bill of materials item part number qty quantity description find number" },
       { id: "c_shipment", type: "shipment", name: "Shipment", props: ["p_customer", "p_product", "p_revbuilt", "p_qty", "p_shipdate", "p_order", "p_lot"], required: ["p_customer", "p_product", "p_revbuilt", "p_qty", "p_shipdate"], workflow: null, retention: { basis: "created", years: 10, action: "review" }, keywords: "packing list certificate of conformance coc shipped ship date lot serial" },
     ],
     views: [
@@ -1076,10 +1140,14 @@ export function templateAdded(s, key) {
   return ((s.settings && s.settings.templates) || []).includes(key);
 }
 
+// The only things someone in the customer portal can do.
+const PORTAL_OPS = new Set(["createObject", "opened", "favorite", "readNotifications"]);
+
 export function applyOp(state, user, op, args, now = Date.now()) {
   const fn = OPS[op];
   if (!fn) bad("Unknown action " + op);
   if (!user) deny("Sign in first.");
+  if (isPortal(user) && !PORTAL_OPS.has(op)) deny("That isn't available in the customer portal.");
   const result = fn(state, user, args || {}, now);
   state.rev = (state.rev || 0) + 1;
   return result;
@@ -1089,7 +1157,53 @@ export function applyOp(state, user, op, args, now = Date.now()) {
 // What one person may see. The server sends only this, never the whole vault.
 // ---------------------------------------------------------------------------
 
+// What someone in the customer portal sees: the records shared with their
+// company, without internal comments, permissions, audit or other people.
+function portalState(s, user) {
+  const objects = {};
+  const people = new Set([user.id]);
+  for (const o of Object.values(s.objects)) {
+    if (!canRead(s, user, o)) continue;
+    objects[o.id] = {
+      ...o,
+      acl: null,
+      comments: [],
+      acks: [],
+      retention: null,
+      checkedOutBy: o.checkedOutBy ? "someone" : null,
+      favoritesBy: (o.favoritesBy || []).filter((x) => x === user.id),
+      workflow: o.workflow && { id: o.workflow.id, state: o.workflow.state, history: [] },
+      versions: o.versions.map((v) => ({ ...v, signature: v.signature && { name: v.signature.name, meaning: v.signature.meaning, at: v.signature.at } })),
+    };
+    people.add(o.createdBy);
+    for (const v of o.versions) people.add(v.by);
+  }
+  const classIds = new Set(Object.values(objects).map((o) => o.classId));
+  for (const c of s.classes) if (c.portalUpload) classIds.add(c.id);
+  return {
+    format: s.format,
+    rev: s.rev,
+    name: s.name,
+    createdAt: s.createdAt,
+    users: s.users.filter((u) => people.has(u.id)).map((u) => ({ id: u.id, name: u.name, role: u.id === user.id ? u.role : "member", ...(u.id === user.id ? { customer: u.customer } : {}) })),
+    groups: [],
+    objectTypes: s.objectTypes.filter((t) => [...classIds].some((cid) => getClass(s, cid)?.type === t.id) || Object.values(objects).some((o) => o.type === t.id)),
+    props: s.props,
+    workflows: s.workflows.map((w) => ({ ...w, transitions: [] })),
+    classes: s.classes.filter((c) => classIds.has(c.id)).map((c) => ({ ...c, defaultAcl: null, retention: null })),
+    views: [],
+    objects,
+    assignments: [],
+    audit: [],
+    notifications: s.notifications.filter((n) => n.to === user.id && (!n.objectId || objects[n.objectId])).slice(-200),
+    shareLinks: [],
+    recent: { [user.id]: (s.recent[user.id] || []).filter((id) => objects[id]) },
+    settings: { duplicateDetection: false, aiSuggestions: false },
+  };
+}
+
 export function visibleState(s, user) {
+  if (isPortal(user)) return portalState(s, user);
   const objects = {};
   for (const o of Object.values(s.objects)) {
     if (canRead(s, user, o)) objects[o.id] = o;
@@ -1111,8 +1225,21 @@ export function visibleState(s, user) {
 // vault becomes its admin.
 export function ensureUser(s, ident) {
   let u = getUser(s, ident.id);
+  if (ident.role === "portal" || (u && isPortal(u))) {
+    // Portal people take their role and company from Threadwire every time,
+    // so nobody can be turned into staff, or moved to another customer, here.
+    const role = ident.role === "portal" ? "portal" : ident.role === "admin" ? "admin" : "member";
+    if (!u) { u = { id: ident.id, name: ident.name || ident.id, role }; s.users.push(u); }
+    u.name = ident.name || u.name;
+    u.role = role;
+    if (role === "portal") u.customer = String(ident.customer || "");
+    else delete u.customer;
+    for (const g of s.groups) if (role === "portal") g.members = g.members.filter((m) => m !== u.id);
+    s.rev = (s.rev || 0) + 1;
+    return u;
+  }
   if (!u) {
-    u = { id: ident.id, name: ident.name || ident.id, role: s.users.length === 0 || ident.role === "admin" ? "admin" : "member" };
+    u = { id: ident.id, name: ident.name || ident.id, role: s.users.filter((x) => !isPortal(x)).length === 0 || ident.role === "admin" ? "admin" : "member" };
     s.users.push(u);
     if (u.role === "admin") {
       const g = s.groups.find((x) => x.id === "g_approvers");

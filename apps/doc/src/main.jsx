@@ -2,6 +2,14 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./ui/App.jsx";
 import SignIn from "./ui/SignIn.jsx";
+import Portal from "./ui/Portal.jsx";
+
+// People from a customer get the customer portal; everyone else the full app.
+function Shell({ vault }) {
+  const [, force] = React.useState(0);
+  React.useEffect(() => vault.on(() => force((x) => x + 1)), [vault]);
+  return vault.user && vault.user.role === "portal" ? <Portal vault={vault} /> : <App vault={vault} />;
+}
 import SharedView from "./ui/SharedView.jsx";
 import { CSS } from "./ui/styles.js";
 import { applyTheme } from "./ui/theme.js";
@@ -35,7 +43,7 @@ function Boot() {
     })();
   }, []);
 
-  if (st.phase === "app") return <App vault={st.vault} />;
+  if (st.phase === "app") return <Shell vault={st.vault} />;
   if (st.phase === "signin") return <SignIn />;
   return (
     <>

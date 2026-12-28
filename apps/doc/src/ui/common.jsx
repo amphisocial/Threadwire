@@ -109,7 +109,7 @@ export function PropInput({ propId, value, onChange, disabled }) {
     return (
       <select value={value || ""} onChange={(e) => onChange(e.target.value || null)} disabled={disabled}>
         <option value="">Not set</option>
-        {state.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        {state.users.filter((u) => u.role !== "portal").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
       </select>
     );
   }
