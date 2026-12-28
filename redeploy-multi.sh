@@ -26,7 +26,13 @@ if [ "$ONLY" = "all" ]; then
 
   echo "== restart api =="
   sudo systemctl restart threadwire-api
-  sleep 2; echo -n "  health: "; curl -s localhost:8000/api/health; echo
+  # The API takes a few seconds to come up; wait up to 60 seconds for it.
+  echo -n "  health: "
+  for i in $(seq 1 30); do
+    if curl -sf localhost:8000/api/health; then echo; break; fi
+    if [ "$i" = 30 ]; then echo "API did not answer after 60 seconds"; exit 1; fi
+    sleep 2
+  done
 fi
 
 echo "== frontend source (apps + root workspace) =="
