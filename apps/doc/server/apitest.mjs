@@ -162,6 +162,14 @@ try {
     check(smp && smp.status === 200 && smp.json.count > 10 && Object.keys(smp.json.state.objects).length === smp.json.count, "an admin loads sample documents into an empty vault");
     const sg = await call("GET", "/api/doc/search?q=" + encodeURIComponent("torque wrench"), { sid: "s-eve" });
     check(sg.status === 200 && sg.json.hits.length > 0, "sample documents can be searched");
+    const other = "22222222-2222-2222-2222-222222222222";
+    const ss = await call("GET", "/api/doc/session", { sid: "s-eve" });
+    check(ss.json.storage && ss.json.storage.limit === 25 * 1024 ** 3, "the session shows the company's storage on its plan (Team, 25 GB)");
+    await pool.query("INSERT INTO doc_files (org_id, sha256, size_bytes, mime) VALUES ($1, $2, $3, 'x/test')", [other, "f".repeat(64), 25 * 1024 ** 3]);
+    const full = await upload("s-eve", "one more file once the plan is full", "full.txt");
+    check(full.r.status === 413, "a company that has used all its storage can't add new files");
+    await pool.query("DELETE FROM doc_files WHERE org_id = $1 AND sha256 = $2", [other, "f".repeat(64)]);
+    check((await upload("s-eve", "one more file once the plan is full", "full.txt")).r.status === 200, "uploads work again once there is room");
   }
   proc2.kill("SIGTERM");
   await new Promise((r) => proc2.once("exit", r));

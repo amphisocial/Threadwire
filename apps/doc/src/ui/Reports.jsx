@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useApp, fmtDate } from "./common.jsx";
-import { getClass, stateOf, retentionDue, userName } from "../core/vault.js";
+import { getClass, stateOf, retentionDue, userName, templateAdded } from "../core/vault.js";
 
 function Bars({ rows, onPick }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -14,6 +14,74 @@ function Bars({ rows, onPick }) {
       ))}
       {rows.length === 0 && <div className="mute small">Nothing to show.</div>}
     </div>
+  );
+}
+
+const REV_CLASSES = ["c_custdrawing", "c_custbom"];
+const one = (v) => (Array.isArray(v) ? v[0] : v);
+
+// For shops that build to customers' drawings: what each part is built to
+// now, what still waits to be released, and which revision went to whom.
+function CustomerRevisions() {
+  const { state, open } = useApp();
+  const live = (o) => !o.deleted && !o.isTemplate;
+  const name = (id) => (id && state.objects[id] ? state.objects[id].title : "");
+  const products = Object.values(state.objects).filter((o) => o.type === "product" && live(o)).sort((a, b) => a.title.localeCompare(b.title));
+  const revDocs = Object.values(state.objects).filter((o) => live(o) && REV_CLASSES.includes(o.classId));
+  const released = (pid, cls) => revDocs.filter((o) => one(o.props.p_product) === pid && o.classId === cls && o.workflow && o.workflow.state === "released").sort((a, b) => (a.modifiedAt < b.modifiedAt ? 1 : -1))[0];
+  const waiting = revDocs.filter((o) => o.workflow && o.workflow.state === "received");
+  const shipments = Object.values(state.objects).filter((o) => o.type === "shipment" && live(o)).sort((a, b) => ((a.props.p_shipdate || "") < (b.props.p_shipdate || "") ? 1 : -1));
+  const Line = ({ o, left, right }) => (
+    <div className="row between small" style={{ padding: "7px 0", borderTop: "1px solid var(--line)", cursor: "pointer", gap: 10 }} onClick={() => open(o.id)}>
+      <span>{left}</span><span className="mute" style={{ textAlign: "right" }}>{right}</span>
+    </div>
+  );
+  return (
+    <>
+      <h2 style={{ marginTop: 26 }}>Customer parts and revisions</h2>
+      <div className="grid g2">
+        <div className="card">
+          <h2>Built to now</h2>
+          {products.length === 0 && <div className="mute small">No products yet. Add one from New, then link its drawing and BOM to it.</div>}
+          {products.map((p) => {
+            const d = released(p.id, "c_custdrawing");
+            const b = released(p.id, "c_custbom");
+            return <Line key={p.id} o={p} left={<>{p.title}<span className="mute"> · {name(one(p.props.p_customer))}</span></>} right={d || b ? `Drawing rev ${d ? d.props.p_revision || "?" : "none"} · BOM rev ${b ? b.props.p_revision || "?" : "none"}` : "Nothing released yet"} />;
+          })}
+        </div>
+        <div className="card">
+          <h2>Waiting to be released</h2>
+          {waiting.length === 0 && <div className="mute small">Every customer revision received has been released or set aside.</div>}
+          {waiting.map((o) => <Line key={o.id} o={o} left={o.title} right={`${name(one(o.props.p_product))} rev ${o.props.p_revision || "?"} · since ${fmtDate(o.modifiedAt)}`} />)}
+        </div>
+        <div className="card" style={{ gridColumn: "1 / -1" }}>
+          <h2>Shipped, and at which revision</h2>
+          {shipments.length === 0 && <div className="mute small">No shipments recorded yet.</div>}
+          {shipments.length > 0 && (
+            <table className="list">
+              <thead><tr><th>Ship date</th><th>Customer</th><th>Product</th><th>Revision built</th><th>Qty</th><th className="hide-sm">Order</th></tr></thead>
+              <tbody>
+                {shipments.slice(0, 200).map((o) => {
+                  const pid = one(o.props.p_product);
+                  const d = released(pid, "c_custdrawing");
+                  const old = d && d.props.p_revision && o.props.p_revbuilt && d.props.p_revision !== o.props.p_revbuilt;
+                  return (
+                    <tr key={o.id} className="click" onClick={() => open(o.id)}>
+                      <td className="small">{fmtDate(o.props.p_shipdate)}</td>
+                      <td className="small">{name(one(o.props.p_customer))}</td>
+                      <td>{name(pid)}</td>
+                      <td>{o.props.p_revbuilt || "?"}{old && <span className="chip amber" style={{ marginLeft: 6 }} title="The drawing released for build now has another revision">Now rev {d.props.p_revision}</span>}</td>
+                      <td className="small">{o.props.p_qty ?? ""}</td>
+                      <td className="hide-sm small mute">{o.props.p_order || ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -93,6 +161,7 @@ export default function Reports() {
           </div>
         )}
       </div>
+      {(templateAdded(state, "customer_revisions") || Object.values(state.objects).some((o) => o.type === "product" || o.type === "shipment")) && <CustomerRevisions />}
     </div>
   );
 }

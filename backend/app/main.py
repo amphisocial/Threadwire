@@ -88,9 +88,9 @@ async def load_session(request: Request):
             SELECT s.id AS session_id, s.mfa_passed,
                    u.id AS user_id, u.email, u.full_name, u.role, u.mfa_enabled, u.mfa_secret,
                    u.plan, u.stripe_customer_id,
-                   u.is_active, u.license_assigned,
+                   u.is_active, u.license_assigned, u.approval_status,
                    u.workforce_role, u.workforce_discipline,
-                   o.id AS org_id, o.legal_name,
+                   o.id AS org_id, o.legal_name, o.plan AS org_plan,
                    o.enterprise, o.stripe_customer_id AS org_stripe_customer_id,
                    o.quote_to_order, o.compliance_enabled,
                    o.products AS org_products,
@@ -110,9 +110,55 @@ async def current_user(request: Request) -> dict:
         raise HTTPException(403, "This Threadwire account is disabled")
     if not row["license_assigned"]:
         raise HTTPException(403, "No Threadwire license seat is assigned")
+    if row["approval_status"] == "pending":
+        raise HTTPException(403, PENDING_DETAIL)
     if row["mfa_enabled"] and not row["mfa_passed"]:
         raise HTTPException(401, "MFA required")
     return dict(row)
+
+
+PENDING_DETAIL = "Your company's Threadwire admin hasn't approved your account yet. You can sign in once they do."
+
+
+# --------------------------------------------------------------------------- #
+# company plans: one plan per company by number of users, with storage
+# --------------------------------------------------------------------------- #
+def plan_info(plan_key, storage_limit_gb=None) -> dict:
+    key = plan_key if plan_key in settings.PLANS else "team"
+    p = settings.PLANS[key]
+    return {"key": key, "label": p["label"], "min_users": p["min_users"], "users": p["users"],
+            "storage_gb": int(storage_limit_gb or p["storage_gb"]),
+            "plans": [{"key": k, "label": v["label"], "min_users": v["min_users"], "users": v["users"],
+                       "storage_gb": v["storage_gb"]} for k, v in settings.PLANS.items()]}
+
+
+async def seats_used(con, org_id, exclude_user=None) -> int:
+    """Users that count toward the plan: active, licensed and approved."""
+    return int(await con.fetchval(
+        "SELECT count(*) FROM users WHERE org_id=$1 AND is_active AND license_assigned "
+        "AND approval_status='approved' AND ($2::uuid IS NULL OR id <> $2)",
+        org_id, exclude_user) or 0)
+
+
+async def storage_used_bytes(con, org_id) -> int:
+    """Files the company keeps: Threadwire Docs files plus compliance documents."""
+    return int(await con.fetchval(
+        "SELECT COALESCE((SELECT sum(size_bytes) FROM doc_files WHERE org_id=$1), 0) "
+        "     + COALESCE((SELECT sum(size_bytes) FROM documents WHERE org_id=$1), 0)", org_id) or 0)
+
+
+async def ensure_seat(con, org_id, exclude_user=None):
+    """Raise 409 when one more user would go past the company's plan. Locks the
+    company row so two admins can't both take the last seat."""
+    org = await con.fetchrow("SELECT plan, storage_limit_gb FROM organizations WHERE id=$1 FOR UPDATE", org_id)
+    info = plan_info(org and org["plan"], org and org["storage_limit_gb"])
+    if info["users"] is None:
+        return
+    used = await seats_used(con, org_id, exclude_user)
+    if used + 1 > info["users"]:
+        raise HTTPException(409, "Your company's %s plan allows up to %d users, and all of them are in use. "
+                                 "Ask Threadwire to move you to a bigger plan, or turn off someone who no longer needs access."
+                            % (info["label"], info["users"]))
 
 
 workforce.wire_auth(current_user)  # give the workforce router the auth dependency
@@ -269,7 +315,7 @@ async def companies_search(q: str = ""):
 # auth + MFA
 # --------------------------------------------------------------------------- #
 @app.post("/api/auth/register")
-async def register(body: RegisterIn, resp: Response):
+async def register(body: RegisterIn, resp: Response, background: BackgroundTasks):
     norm = normalize_name(body.company_legal_name)
     secret = mfa.new_secret()
     async with db.pool().acquire() as con:
@@ -280,7 +326,9 @@ async def register(body: RegisterIn, resp: Response):
             org = await con.fetchrow(
                 "SELECT id, legal_name FROM organizations WHERE normalized_name = $1", norm)
             if org:
-                # Company already exists: this person joins as a member (not admin).
+                # Company already exists: this person asks to join as a member and
+                # waits until that company's admin approves them. A company name
+                # alone is not proof that someone works there.
                 org_id, org_name, role, joined = org["id"], org["legal_name"], "member", True
             else:
                 # New company: this person creates it and becomes its admin.
@@ -291,16 +339,23 @@ async def register(body: RegisterIn, resp: Response):
                 org_name, role, joined = body.company_legal_name.strip(), "org_admin", False
 
             user_id = await con.fetchval(
-                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled) "
-                "VALUES ($1, $2, $3, $4, $5, $6, false) RETURNING id",
-                org_id, body.email, body.full_name, hash_password(body.password), role, encrypt_str(secret))
+                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled, approval_status) "
+                "VALUES ($1, $2, $3, $4, $5, $6, false, $7) RETURNING id",
+                org_id, body.email, body.full_name, hash_password(body.password), role, encrypt_str(secret),
+                "pending" if joined else "approved")
             sid = await create_session(con, user_id, mfa_passed=False)
+            admins = await con.fetch(
+                "SELECT email FROM users WHERE org_id=$1 AND role='org_admin' AND is_active "
+                "AND approval_status='approved'", org_id) if joined else []
 
+    for a in admins:
+        background.add_task(emailer.send_join_request_email, a["email"], org_name, body.full_name or "",
+                            body.email, settings.app_base_url.rstrip("/") + "/?login=1")
     set_session_cookie(resp, sid)
     uri = mfa.provisioning_uri(secret, body.email)
     return {
         "mfa_setup": {"otpauth_uri": uri, "qr_svg": mfa.qr_svg(uri), "secret": secret},
-        "email": body.email, "role": role, "joined": joined, "org": {"legal_name": org_name},
+        "email": body.email, "role": role, "joined": joined, "pending": joined, "org": {"legal_name": org_name},
     }
 
 
@@ -323,7 +378,7 @@ async def login(body: LoginIn, resp: Response):
     async with db.pool().acquire() as con:
         row = await con.fetchrow(
             "SELECT u.id, u.email, u.full_name, u.role, u.password_hash, u.mfa_enabled, "
-            "u.is_active, u.license_assigned, u.workforce_role, u.workforce_discipline, "
+            "u.is_active, u.license_assigned, u.approval_status, u.workforce_role, u.workforce_discipline, "
             "o.legal_name "
             "FROM users u JOIN organizations o ON o.id = u.org_id "
             "WHERE lower(u.email) = lower($1)",
@@ -334,6 +389,8 @@ async def login(body: LoginIn, resp: Response):
             raise HTTPException(403, "This Threadwire account is disabled")
         if not row["license_assigned"]:
             raise HTTPException(403, "No Threadwire license seat is assigned")
+        if row["approval_status"] == "pending":
+            raise HTTPException(403, PENDING_DETAIL)
         sid = await create_session(con, row["id"], mfa_passed=not row["mfa_enabled"])
 
     set_session_cookie(resp, sid)
@@ -496,6 +553,7 @@ async def me(user: dict = Depends(current_user)):
     pub["product_restrictions"] = list(user.get("product_restrictions") or [])
     pub["is_platform_admin"] = user.get("role") == "superadmin"
     pub["org_id"] = str(user["org_id"]) if user.get("org_id") else None  # lets Threadwire Docs keep each company's vault apart
+    pub["company_plan"] = user.get("org_plan") or "team"
     return pub
 
 
@@ -523,16 +581,55 @@ async def platform_orgs(user: dict = Depends(current_user)):
     require_platform_admin(user)
     async with db.pool().acquire() as con:
         rows = await con.fetch(
-            "SELECT o.id, o.legal_name, o.products, "
-            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id) AS member_count "
+            "SELECT o.id, o.legal_name, o.products, o.plan, o.storage_limit_gb, "
+            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id) AS member_count, "
+            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id AND u.is_active AND u.license_assigned "
+            "          AND u.approval_status = 'approved') AS users_used "
             "FROM organizations o ORDER BY o.legal_name")
-    return [{"id": str(r["id"]), "legal_name": r["legal_name"],
-             "products": list(r["products"] or []), "member_count": r["member_count"]}
-            for r in rows]
+    out = []
+    for r in rows:
+        info = plan_info(r["plan"], r["storage_limit_gb"])
+        out.append({"id": str(r["id"]), "legal_name": r["legal_name"],
+                    "products": list(r["products"] or []), "member_count": r["member_count"],
+                    "plan": info["key"], "plan_label": info["label"], "plan_users": info["users"],
+                    "storage_gb": info["storage_gb"], "storage_limit_gb": r["storage_limit_gb"],
+                    "users_used": r["users_used"]})
+    return out
 
 
 class CompanyProductsIn(BaseModel):
     products: List[str]
+
+
+class CompanyPlanIn(BaseModel):
+    plan: str
+    storage_limit_gb: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+
+
+@app.put("/api/platform/orgs/{org_id}/plan")
+async def set_company_plan(org_id: str, body: CompanyPlanIn, user: dict = Depends(current_user)):
+    """Move a company to another plan. Plans aren't sold online yet, so only a
+    Threadwire platform admin changes them. A plan smaller than the users the
+    company already has is refused."""
+    require_platform_admin(user)
+    if body.plan not in settings.PLANS:
+        raise HTTPException(400, "Unknown plan")
+    try:
+        oid = uuid.UUID(org_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid company id")
+    async with db.pool().acquire() as con:
+        async with con.transaction():
+            if not await con.fetchval("SELECT 1 FROM organizations WHERE id=$1 FOR UPDATE", oid):
+                raise HTTPException(404, "Company not found")
+            used = await seats_used(con, oid)
+            cap = settings.PLANS[body.plan]["users"]
+            if cap is not None and used > cap:
+                raise HTTPException(409, "This company already has %d users, more than the %s plan allows (%d)."
+                                    % (used, settings.PLANS[body.plan]["label"], cap))
+            await con.execute("UPDATE organizations SET plan=$2, storage_limit_gb=$3 WHERE id=$1",
+                              oid, body.plan, body.storage_limit_gb)
+    return {"id": org_id, **plan_info(body.plan, body.storage_limit_gb), "users_used": used}
 
 
 @app.put("/api/platform/orgs/{org_id}/products")
@@ -1242,9 +1339,12 @@ async def admin_usage(user: dict = Depends(current_user)):
         raise HTTPException(403, "Admins only")
     async with db.pool().acquire() as con:
         org = await con.fetchrow(
-            "SELECT products, product_tiers FROM organizations WHERE id=$1", user["org_id"])
+            "SELECT products, product_tiers, plan, storage_limit_gb FROM organizations WHERE id=$1", user["org_id"])
+        company_plan_info = plan_info(org and org["plan"], org and org["storage_limit_gb"])
+        company_plan_info["users_used"] = await seats_used(con, user["org_id"])
+        company_plan_info["storage_used_bytes"] = await storage_used_bytes(con, user["org_id"])
         rows = await con.fetch(
-            "SELECT u.id, u.email, u.full_name, u.role, u.plan, u.is_active, "
+            "SELECT u.id, u.email, u.full_name, u.role, u.plan, u.is_active, u.approval_status, "
             "u.license_assigned, u.workforce_role, u.workforce_discipline, "
             "u.product_grants, u.product_restrictions, "
             "COALESCE(d.tokens,0) AS tokens_today "
@@ -1286,6 +1386,7 @@ async def admin_usage(user: dict = Depends(current_user)):
             "role": r["role"],
             "is_active": bool(r["is_active"]),
             "license_assigned": bool(r["license_assigned"]),
+            "approval_status": r["approval_status"],
             "workforce_role": r["workforce_role"] or "viewer",
             "workforce_discipline": r["workforce_discipline"],
             "products": eff,
@@ -1307,6 +1408,8 @@ async def admin_usage(user: dict = Depends(current_user)):
                                 "allocated": alloc_counts.get(p, 0)}
     return {
         "enterprise": ent,
+        "company_plan": company_plan_info,
+        "pending_count": sum(1 for m in members if m["approval_status"] == "pending"),
         "free_limit": settings.free_daily_tokens,
         "members": members,
         "company_products": company_products,
@@ -1350,7 +1453,7 @@ async def update_member(
     async with db.pool().acquire() as con:
         async with con.transaction():
             target = await con.fetchrow(
-                "SELECT id, role, is_active, license_assigned, "
+                "SELECT id, role, is_active, license_assigned, approval_status, "
                 "workforce_role, workforce_discipline "
                 "FROM users WHERE id=$1 AND org_id=$2",
                 member_uuid,
@@ -1399,6 +1502,12 @@ async def update_member(
             if (protected_admin or is_self) and not license_assigned:
                 raise HTTPException(400, "Administrators must retain a license seat")
 
+            counted_before = bool(target["is_active"]) and bool(target["license_assigned"]) \
+                and target["approval_status"] == "approved"
+            counted_after = is_active and license_assigned and target["approval_status"] == "approved"
+            if counted_after and not counted_before:
+                await ensure_seat(con, user["org_id"], exclude_user=member_uuid)
+
             await con.execute(
                 "UPDATE users SET is_active=$1, license_assigned=$2, "
                 "workforce_role=$3, workforce_discipline=$4 WHERE id=$5",
@@ -1423,6 +1532,59 @@ async def update_member(
         "workforce_role": workforce_role,
         "workforce_discipline": workforce_discipline,
     }
+
+
+class ApprovalIn(BaseModel):
+    approve: bool
+
+
+@app.post("/api/admin/members/{member_id}/approval")
+async def approve_member(member_id: str, body: ApprovalIn, user: dict = Depends(current_user)):
+    """Approve or decline someone who signed up asking to join this company.
+    Declining removes the request so that email can be used elsewhere."""
+    if user["role"] not in ("org_admin", "superadmin"):
+        raise HTTPException(403, "Admins only")
+    try:
+        member_uuid = uuid.UUID(member_id)
+    except ValueError:
+        raise HTTPException(400, "Invalid member id")
+    async with db.pool().acquire() as con:
+        async with con.transaction():
+            target = await con.fetchrow(
+                "SELECT id, approval_status FROM users WHERE id=$1 AND org_id=$2 FOR UPDATE",
+                member_uuid, user["org_id"])
+            if not target:
+                raise HTTPException(404, "Member not found")
+            if target["approval_status"] != "pending":
+                raise HTTPException(409, "This person isn't waiting for approval")
+            if body.approve:
+                await ensure_seat(con, user["org_id"], exclude_user=member_uuid)
+                await con.execute("UPDATE users SET approval_status='approved' WHERE id=$1", member_uuid)
+                return {"ok": True, "id": member_id, "approval_status": "approved"}
+            await con.execute("DELETE FROM sessions WHERE user_id=$1", member_uuid)
+            try:
+                async with con.transaction():
+                    await con.execute("DELETE FROM users WHERE id=$1", member_uuid)
+                removed = True
+            except Exception:
+                # Something already points at this account; keep it switched off.
+                await con.execute("UPDATE users SET is_active=false WHERE id=$1", member_uuid)
+                removed = False
+    return {"ok": True, "id": member_id, "approval_status": "declined", "removed": removed}
+
+
+@app.get("/api/plan")
+async def company_plan(user: dict = Depends(current_user)):
+    """The company's plan with users and storage used, for any signed-in member."""
+    async with db.pool().acquire() as con:
+        org = await con.fetchrow("SELECT plan, storage_limit_gb FROM organizations WHERE id=$1", user["org_id"])
+        used = await seats_used(con, user["org_id"])
+        pending = await con.fetchval(
+            "SELECT count(*) FROM users WHERE org_id=$1 AND approval_status='pending'", user["org_id"])
+        stored = await storage_used_bytes(con, user["org_id"])
+    info = plan_info(org and org["plan"], org and org["storage_limit_gb"])
+    info.update({"users_used": used, "pending_requests": int(pending or 0), "storage_used_bytes": stored})
+    return info
 
 
 class AllocationIn(BaseModel):
@@ -1456,7 +1618,10 @@ async def set_member_allocation(member_id: str, body: AllocationIn, user: dict =
             if not isinstance(_pt, dict):
                 try: _pt = json.loads(_pt)
                 except Exception: _pt = {}
-            cap = settings.TIERS.get(_pt.get(product), {}).get("seats")
+            # One company plan covers every product (migration 026), so a
+            # product no longer has its own seat cap; the plan's user limit
+            # is enforced when someone is turned on or joins.
+            cap = None
 
             target = await con.fetchrow(
                 "SELECT id, product_grants, product_restrictions FROM users WHERE id=$1 AND org_id=$2",
@@ -2523,6 +2688,8 @@ async def create_invite(body: InviteIn, user: dict = Depends(current_user)):
     async with db.pool().acquire() as con:
         if await con.fetchval("SELECT 1 FROM users WHERE lower(email) = lower($1)", body.email):
             raise HTTPException(409, "That email already has an account")
+        async with con.transaction():
+            await ensure_seat(con, user["org_id"])
         await con.execute(
             "INSERT INTO invites (org_id, email, token, invited_by, role, expires_at) "
             "VALUES ($1, $2, $3, $4, 'member', $5)",
@@ -2590,6 +2757,7 @@ async def accept_invite(body: AcceptIn, resp: Response):
                 raise HTTPException(410, "This invite has expired")
             if await con.fetchval("SELECT 1 FROM users WHERE lower(email) = lower($1)", inv["email"]):
                 raise HTTPException(409, "That email already has an account")
+            await ensure_seat(con, inv["org_id"])
             full = (body.first_name.strip() + " " + body.last_name.strip()).strip()
             user_id = await con.fetchval(
                 "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled) "

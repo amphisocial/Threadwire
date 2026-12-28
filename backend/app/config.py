@@ -50,6 +50,17 @@ class Settings:
         "platinum": {"label": "Platinum", "seats": 100, "rate": 24.99},
     }
 
+    # ----- Company plans (one plan per company, covers every product) ------
+    # By number of active, licensed users, each with a starting storage
+    # allowance. users=None means no user limit. Prices are not set yet, so
+    # a plan is changed by a Threadwire platform admin, not by checkout.
+    PLANS = {
+        "team":       {"label": "Team",       "min_users": 1,   "users": 25,   "storage_gb": 25},
+        "business":   {"label": "Business",   "min_users": 26,  "users": 100,  "storage_gb": 100},
+        "scale":      {"label": "Scale",      "min_users": 101, "users": 500,  "storage_gb": 500},
+        "enterprise": {"label": "Enterprise", "min_users": 501, "users": None, "storage_gb": 3072},
+    }
+
     @classmethod
     def product_price_id(cls, product: str, tier: str) -> str:
         """Resolve the per-seat Stripe price id for a product+tier from env.

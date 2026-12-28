@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Home as HomeIcon, Search as SearchIcon, FolderTree, Inbox, Lock, Star, MessageSquare, BarChart3, Settings, Trash2, Bell, Plus,
-  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Layers, RotateCcw, Sun, Moon,
+  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Package, Layers, RotateCcw, Sun, Moon,
 } from "lucide-react";
 import { Ctx, ago, askBox } from "./common.jsx";
 import { CSS } from "./styles.js";
@@ -17,7 +17,7 @@ import Reports from "./Reports.jsx";
 import Admin from "./Admin.jsx";
 import { isAdmin } from "../core/vault.js";
 
-const TYPE_ICON = { document: FileText, customer: Building2, project: FolderKanban, supplier: Truck };
+const TYPE_ICON = { document: FileText, customer: Building2, project: FolderKanban, supplier: Truck, product: Box, shipment: Package };
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, "");
@@ -124,7 +124,7 @@ export default function App({ vault }) {
           <div className="dm-sec">Views</div>
           {views.map((v) => {
             const t = v.filter && v.filter.type;
-            const Icon = v.builtin && t && t !== "document" ? TYPE_ICON[t] || Box : v.builtin ? FolderTree : Layers;
+            const Icon = (v.builtin || String(v.id).startsWith("v_")) && t && t !== "document" ? TYPE_ICON[t] || Box : v.builtin ? FolderTree : Layers;
             return (
               <button key={v.id} className={"dm-nav" + (r.page === "view" && r.rest[0] === v.id ? " on" : "")} onClick={() => go("view", v.id)}>
                 <Icon size={16} /> {v.name}

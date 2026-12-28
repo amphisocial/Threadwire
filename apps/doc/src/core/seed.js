@@ -259,6 +259,31 @@ Payment terms: net 30.
 
 Prepared by {{Owner}}.`)], { p_customer: [north], p_owner: priya.id }, { isTemplate: true, workflow: null });
 
+  // 15. A part built to the customer's drawing and BOM: two customer
+  // revisions, the one released for build now, and what shipped at each.
+  op(alex, "addTemplate", { template: "customer_revisions" });
+  const pb2 = mk(alex, "product", "c_product", "Pontoon bracket PB-2", { p_customer: [harbor], p_partno: "HM-PB-2", p_owner: alex.id, p_status: "Active" });
+  const bom = (rev, screws, gusset) => `Find,Part number,Description,Qty
+1,AL-6061-PL,Base plate 6061-T6 3/8 in,1
+2,AL-6061-GU,Gusset 6061-T6 1/4 in,${gusset}
+3,SS-316-HHB,Hex bolt 316 SS 3/8-16 x 1.25,${screws}
+4,SS-316-NUT,Nylock nut 316 SS 3/8-16,${screws}
+${rev === "C" ? "5,EPDM-PAD-2,EPDM isolation pad,1\n" : ""}`;
+  const pbBom = await doc(alex, "c_custbom", "HM-PB-2 bill of materials", [file("HM-PB-2 BOM.csv", bom("B", 4, 2), "text/csv")], { p_customer: [harbor], p_product: pb2, p_revision: "B", p_owner: alex.id });
+  move(sam, pbBom, "t_cr_release", { signatureName: sam.name, comment: "Rev B checked against the drawing" });
+  const pbDwg = await doc(alex, "c_custdrawing", "HM-PB-2 bracket drawing", [file("HM-PB-2 drawing notes.md", "# HM-PB-2 pontoon bracket, rev B\n\nMaterial 6061-T6. Weld per AWS D1.2. Break all edges 0.02 in.")], { p_customer: [harbor], p_product: pb2, p_docnumber: "HM-PB-2", p_revision: "B", p_owner: alex.id });
+  move(sam, pbDwg, "t_cr_release", { signatureName: sam.name });
+  await doc(priya, "c_shipment", "Harbor PO 7781 - 120 x HM-PB-2", [file("PO-7781 certificate of conformance.md", "# Certificate of conformance\n\n120 pcs HM-PB-2 rev B, lot 24-311, built to Harbor Marine drawing HM-PB-2 rev B.")], { p_customer: [harbor], p_product: pb2, p_revbuilt: "B", p_qty: 120, p_shipdate: d(-50), p_order: "PO-7781", p_lot: "24-311" }, { type: "shipment" });
+  // Harbor sends rev C: a third gusset, longer bolts count, and an isolation pad.
+  for (const [id, text, name] of [[pbBom, bom("C", 6, 3), "HM-PB-2 BOM.csv"], [pbDwg, "# HM-PB-2 pontoon bracket, rev C\n\nMaterial 6061-T6. Weld per AWS D1.2. Break all edges 0.02 in.\nAdd third gusset. Add EPDM isolation pad under base plate.", "HM-PB-2 drawing notes.md"]]) {
+    move(alex, id, "t_cr_newrev", { comment: "Rev C received from Harbor Marine" });
+    op(alex, "checkOut", { id });
+    op(alex, "updateMetadata", { id, props: { ...s.objects[id].props, p_revision: "C" } });
+    op(alex, "checkIn", { id, replaceFile: await file(name, text, name.endsWith(".csv") ? "text/csv" : "text/markdown"), comment: "Rev C from customer" });
+    move(sam, id, "t_cr_release", { signatureName: sam.name });
+  }
+  await doc(priya, "c_shipment", "Harbor PO 7920 - 80 x HM-PB-2", [file("PO-7920 certificate of conformance.md", "# Certificate of conformance\n\n80 pcs HM-PB-2 rev C, lot 24-388.")], { p_customer: [harbor], p_product: pb2, p_revbuilt: "C", p_qty: 80, p_shipdate: d(-6), p_order: "PO-7920", p_lot: "24-388" }, { type: "shipment" });
+
   // Recent activity for the owner.
   op(alex, "comment", { id: msa, text: "@Priya renewal notice is due 60 days before expiry. Can you check pricing with Harbor first?" });
   op(alex, "favorite", { id: msa });
