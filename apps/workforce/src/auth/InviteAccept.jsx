@@ -17,6 +17,8 @@ export default function InviteAccept({ token }) {
   const [step, setStep] = useState("loading"); // loading | form | mfa | dead
   const [f, setF] = useState({ first_name: "", last_name: "", password: "" });
   const [mfaSetup, setMfaSetup] = useState(null);
+  const [terms, setTerms] = useState(false);
+  const [next, setNext] = useState(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,14 +32,15 @@ export default function InviteAccept({ token }) {
   const submit = async () => {
     setErr(""); setBusy(true);
     try {
-      const r = await acceptInvite({ token, first_name: f.first_name, last_name: f.last_name, password: f.password });
-      setMfaSetup(r.mfa_setup); setStep("mfa");
+      const r = await acceptInvite({ token, first_name: f.first_name, last_name: f.last_name, password: f.password, accept_terms: terms });
+      setMfaSetup(r.mfa_setup); setNext(r.next || null); setStep("mfa");
     } catch (e) { setErr(e.message || "Could not accept invite"); }
     finally { setBusy(false); }
   };
   const submitCode = async () => {
     setErr(""); setBusy(true);
-    try { await verifyMfa(code); window.location.href = "/"; }
+    // Customer portal people go straight to Threadwire Docs.
+    try { await verifyMfa(code); window.location.href = next && /^https:\/\/[a-z0-9.-]+\/?$/i.test(next) ? next : "/"; }
     catch (e) { setErr(e.message || "Invalid code"); setBusy(false); }
   };
 
@@ -81,7 +84,9 @@ export default function InviteAccept({ token }) {
   return (
     <div style={wrap}>{fonts}<div style={card}>{Brand}
       <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 12, padding: "8px 11px", background: "#FFFFFF", border: "1px solid #DCE3EC", borderRadius: 9 }}>
-        Joining <b style={{ color: C.ink }}>{info.org.legal_name}</b> as a <b style={{ color: C.thread }}>member</b>, invited to <b style={{ color: C.ink }}>{info.email}</b>.
+        {info.portal_for
+          ? <>Invited to <b style={{ color: C.ink }}>{info.org.legal_name}</b>'s customer portal for <b style={{ color: C.thread }}>{info.portal_for}</b>, as <b style={{ color: C.ink }}>{info.email}</b>.</>
+          : <>Joining <b style={{ color: C.ink }}>{info.org.legal_name}</b> as a <b style={{ color: C.thread }}>member</b>, invited to <b style={{ color: C.ink }}>{info.email}</b>.</>}
       </div>
       <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 23, fontWeight: 800, margin: "0 0 16px" }}>Accept your invite</h1>
       <div style={{ display: "flex", gap: 10 }}>
@@ -90,11 +95,15 @@ export default function InviteAccept({ token }) {
       </div>
       <input style={input} type="password" placeholder="Choose a password (min 10 characters)" value={f.password}
         onChange={(e) => setF((s) => ({ ...s, password: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && submit()} />
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, color: C.muted, margin: "2px 0 12px", lineHeight: 1.45, cursor: "pointer" }}>
+        <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} style={{ marginTop: 2 }} />
+        <span>I agree to the <a href="https://threadwire.ai/terms" target="_blank" rel="noreferrer" style={{ color: C.amber }}>Threadwire Terms of Service</a>.</span>
+      </label>
       {err && <div style={{ color: C.red, fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
-      <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submit} disabled={busy || !f.first_name || !f.last_name || f.password.length < 10}>
+      <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submit} disabled={busy || !terms || !f.first_name || !f.last_name || f.password.length < 10}>
         {busy ? "Please wait…" : "Continue"}
       </button>
-      <div style={{ fontSize: 11, color: C.muted, textAlign: "center", marginTop: 10 }}>Next: set up an authenticator app for two-factor security.</div>
+      <div style={{ fontSize: 11, color: C.muted, textAlign: "center", marginTop: 10 }}>Next: set up an authenticator app for two-step sign-in. It's required for every account.</div>
     </div></div>
   );
 }

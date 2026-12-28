@@ -13,6 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PEOPLE = {
   "s-ann": { email: "ann@acme.example", full_name: "Ann Admin", role: "org_admin", org_id: "11111111-1111-1111-1111-111111111111", org: { legal_name: "Acme Fabrication" } },
   "s-bob": { email: "bob@acme.example", full_name: "Bob Member", role: "member", org_id: "11111111-1111-1111-1111-111111111111", org: { legal_name: "Acme Fabrication" } },
+  "s-pat": { email: "pat@buyer.example", full_name: "Pat Buyer", role: "member", org_id: "11111111-1111-1111-1111-111111111111", org: { legal_name: "Acme Fabrication" }, portal: { customer: "PORTAL_CUST", customer_name: "Buyer Co" } },
   "s-eve": { email: "eve@other.example", full_name: "Eve Other", role: "org_admin", org_id: "22222222-2222-2222-2222-222222222222", org: { legal_name: "Other Co" } },
 };
 let aiCalls = 0;
@@ -108,6 +109,29 @@ try {
 
   const same = await call("GET", "/api/doc/state?rev=" + bobState.json.rev, { sid: "s-bob" });
   check(same.status === 204, "unchanged vault answers 204");
+  // Customer portal: someone from one customer sees only what's shared with that customer.
+  const cu = await op("s-ann", "createObject", { type: "customer", classId: "c_customer", title: "Buyer Co" });
+  const cu2 = await op("s-ann", "createObject", { type: "customer", classId: "c_customer", title: "Rival Co" });
+  PEOPLE["s-pat"].portal.customer = cu.json.result.id;
+  const pdwg = await upload("s-ann", "Buyer Co drawing rev A", "dwg.txt");
+  const pd = await op("s-ann", "createObject", { classId: "c_drawing", title: "Buyer part drawing", props: { p_customer: [cu.json.result.id], p_docnumber: "BP-1", p_revision: "A" }, files: [pdwg.file] });
+  const rdwg = await upload("s-ann", "Rival Co drawing", "rdwg.txt");
+  const rd = await op("s-ann", "createObject", { classId: "c_drawing", title: "Rival part drawing", props: { p_customer: [cu2.json.result.id], p_docnumber: "RP-1", p_revision: "A" }, files: [rdwg.file] });
+  check((await op("s-ann", "setPortal", { id: rd.json.result.id, on: true })).status === 200, "share the rival's drawing with the rival");
+  const ps0 = await call("GET", "/api/doc/session", { sid: "s-pat" });
+  check(ps0.status === 200 && ps0.json.user.role === "portal", "portal sign-in becomes a portal person");
+  let pst = await call("GET", "/api/doc/state", { sid: "s-pat" });
+  check(!pst.json.objects[pd.json.result.id] && !pst.json.objects[docId] && !pst.json.objects[rd.json.result.id], "nothing shows before it's shared, and never another customer's");
+  await op("s-ann", "setPortal", { id: pd.json.result.id, on: true });
+  pst = await call("GET", "/api/doc/state", { sid: "s-pat" });
+  check(pst.json.objects[pd.json.result.id] && !pst.json.objects[rd.json.result.id] && pst.json.audit.length === 0, "shared drawing shows; the rival's doesn't; no audit log");
+  check((await call("GET", `/api/doc/blob/${pdwg.file.sha}?obj=${pd.json.result.id}`, { sid: "s-pat" })).status === 200, "portal person downloads a shared file");
+  check((await call("GET", `/api/doc/blob/${rdwg.file.sha}?obj=${rd.json.result.id}`, { sid: "s-pat" })).status === 404, "but never another customer's file");
+  check((await op("s-pat", "comment", { id: pd.json.result.id, text: "hi" })).status === 403, "portal person can't comment");
+  check((await call("POST", "/api/doc/ask", { sid: "s-pat", body: { question: "torque?" } })).status === 403, "portal person can't use Ask");
+  const pAsMember = await call("GET", "/api/doc/session", { sid: "s-bob" });
+  check(pAsMember.json.user.role === "member", "staff stay staff");
+
 
   check((await op("s-bob", "setAcl", { id: docId, acl: { read: ["everyone"], edit: [] } })).status === 403, "member can't change access");
   check((await op("s-ann", "setAcl", { id: docId, acl: { read: ["everyone"], edit: ["role:admin"] } })).status === 200, "admin limits editing to admins");
@@ -183,7 +207,7 @@ try {
     const chain = await pgm.verifyAudit(pool, acme);
     check(chain.ok && chain.rows > 5, "the audit trail is hash-chained and checks out");
     const f = await pool.query("SELECT sha256, size_bytes FROM doc_files WHERE org_id = $1 ORDER BY sha256", [acme]);
-    check(f.rows.length === 2 && f.rows.some((r) => r.sha256 === spec.file.sha && Number(r.size_bytes) === spec.file.size), "uploaded files are listed in doc_files");
+    check(f.rows.length === 4 && f.rows.some((r) => r.sha256 === spec.file.sha && Number(r.size_bytes) === spec.file.size), "uploaded files are listed in doc_files");
     const e = await pool.query("SELECT op, user_email, object_id FROM doc_events WHERE org_id = $1 ORDER BY id", [acme]);
     const ops = e.rows.map((r) => r.op);
     check(ops.includes("createObject") && ops.includes("transition") && ops.includes("share-link-download") && e.rows.find((r) => r.op === "acknowledge").user_email === "bob@acme.example", "each change is logged in doc_events");

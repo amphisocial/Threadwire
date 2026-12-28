@@ -79,6 +79,12 @@ class Settings:
     session_days = int(os.environ.get("SESSION_DAYS", "14"))
 
     app_base_url = os.environ.get("APP_BASE_URL", "https://threadwire.ai")
+    # Threadwire Docs, where customer portal people sign in.
+    doc_base_url = os.environ.get("DOC_BASE_URL", "https://doc.threadwire.ai")
+    # Everyone accepts these when they sign up or accept an invite. Bump the
+    # version when the terms change.
+    terms_url = os.environ.get("TERMS_URL", "https://threadwire.ai/terms")
+    terms_version = os.environ.get("TERMS_VERSION", "2026-12-28")
 
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))

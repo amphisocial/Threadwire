@@ -15,7 +15,16 @@ const opts = (method, body) => ({
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 
-export const getMe = () => fetch("/api/me", { credentials: "include" }).then(jsonOrThrow);
+// Customer portal accounts only use Threadwire Docs, so send them there.
+const toPortal = (me) => {
+  const url = me && me.portal && me.portal.url;
+  if (url && /^https:\/\/[a-z0-9.-]+\/?$/i.test(url) && typeof window !== "undefined" && window.location.origin !== url.replace(/\/$/, "")) {
+    window.location.href = url;
+    return new Promise(() => {});
+  }
+  return me;
+};
+export const getMe = () => fetch("/api/me", { credentials: "include" }).then(jsonOrThrow).then(toPortal);
 export const login = (email, password) =>
   fetch("/api/auth/login", opts("POST", { email, password })).then(jsonOrThrow);
 export const register = (payload) =>
@@ -128,3 +137,8 @@ export const getAgentRun = (runId) => fetch("/api/agents/runs/" + enc(runId), { 
 export const stopAgentRun = (runId) => fetch("/api/agents/runs/" + enc(runId) + "/stop", opts("POST")).then(jsonOrThrow);
 export const agentInbox = () => fetch("/api/agents/inbox/items", { credentials: "include" }).then(jsonOrThrow);
 export const resolveInbox = (itemId, body) => fetch("/api/agents/inbox/" + enc(itemId) + "/resolve", opts("POST", body)).then(jsonOrThrow);
+
+// Clears someone's two-step sign-in so they set it up again next time
+// (for a lost phone). Admins only; works for staff and customer portal people.
+export const resetTwoStep = (memberId) =>
+  fetch(`/api/admin/members/${encodeURIComponent(memberId)}/reset-two-step`, opts("POST")).then(jsonOrThrow);

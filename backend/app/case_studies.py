@@ -66,7 +66,7 @@ async def _session_user(request: Request) -> Optional[dict]:
             """, sid)
     if not row:
         return None
-    if row["mfa_enabled"] and not row["mfa_passed"]:
+    if not row["mfa_enabled"] or not row["mfa_passed"]:
         return None
     return dict(row)
 

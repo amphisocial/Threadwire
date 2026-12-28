@@ -361,7 +361,8 @@ async function whoami(req) {
         ident: {
           id: String(r.json.email).toLowerCase(),
           name: r.json.full_name || r.json.email,
-          role: ADMIN_ROLES.has(r.json.role) ? "admin" : "member",
+          role: r.json.portal && r.json.portal.customer ? "portal" : ADMIN_ROLES.has(r.json.role) ? "admin" : "member",
+          customer: r.json.portal && r.json.portal.customer ? String(r.json.portal.customer).slice(0, 80) : undefined,
         },
         org: safeOrg(r.json.org_id),
         orgName: (r.json.org && r.json.org.legal_name) || "Company vault",
@@ -385,7 +386,8 @@ async function session(req, res) {
   if (who.status !== 200) { fail(res, who.status, who.detail); return null; }
   const v = await loadVault(who.org, who.orgName);
   let user = core.vault.getUser(v.state, who.ident.id);
-  const stale = !user || user.name !== who.ident.name || (who.ident.role === "admin" && user.role !== "admin");
+  const stale = !user || user.name !== who.ident.name || (who.ident.role === "admin" && user.role !== "admin")
+    || (who.ident.role === "portal") !== (user.role === "portal") || (who.ident.role === "portal" && user.customer !== who.ident.customer);
   if (stale) user = await withVault(v, (st) => core.vault.ensureUser(st, who.ident), { by: who.ident.id, op: "sign-in" });
   return { v, user, cookie: req.headers.cookie };
 }
@@ -615,6 +617,7 @@ async function route(req, res) {
     const body = await readJson(req);
     const s = await session(req, res);
     if (!s) return;
+    if (s.user.role === "portal") return fail(res, 403, "Asking questions isn't available in the customer portal.");
     const question = String(body.question || "").trim().slice(0, 1000);
     if (!question) return fail(res, 400, "Ask a question first.");
     const scope = Array.isArray(body.scope) ? body.scope.map(String).slice(0, 2000) : null;

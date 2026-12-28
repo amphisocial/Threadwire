@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Plus, Download, Trash2 } from "lucide-react";
-import { useApp, Modal, fmtDate } from "./common.jsx";
+import { useApp, Modal, fmtDate, askBox } from "./common.jsx";
+
+const askConfirm = (title, message) => askBox({ title, message, ok: "Yes", danger: true });
 import { userName, retentionDue, uid, TEMPLATES, templateAdded } from "../core/vault.js";
 import { describe } from "./Home.jsx";
 
@@ -8,6 +10,7 @@ const TABS = [
   ["structure", "Classes and properties"],
   ["workflows", "Workflows"],
   ["people", "People and groups"],
+  ["portal", "Customer portal"],
   ["retention", "Retention"],
   ["audit", "Audit log"],
   ["settings", "Vault settings"],
@@ -25,6 +28,7 @@ export default function Admin({ tab }) {
       {tab === "structure" && <Structure />}
       {tab === "workflows" && <Workflows />}
       {tab === "people" && <People />}
+      {tab === "portal" && <CustomerPortal />}
       {tab === "retention" && <Retention />}
       {tab === "audit" && <Audit />}
       {tab === "settings" && <VaultSettings />}
@@ -120,6 +124,8 @@ function ClassEditor({ c, onClose }) {
           <option value="everyone">Everyone</option>
           <option value="restricted">Only admins{state.groups.length ? " and chosen groups" : ""}</option>
         </select>
+        <label>Customer portal</label>
+        <label className="check"><input type="checkbox" checked={!!v.portalUpload} disabled={!v.props.includes("p_customer")} onChange={(e) => set("portalUpload", e.target.checked)} /> People in the customer portal can send this kind of document{!v.props.includes("p_customer") ? " (add the Customer detail first)" : ""}</label>
         {v.defaultAcl && (
           <>
             <label>Groups that can see it</label>
@@ -283,7 +289,7 @@ function People() {
       <div className="card">
         <h2>People</h2>
         {vault.mode === "server" && <p className="small mute" style={{ marginTop: -6 }}>People in your Threadwire organization are added the first time they open Docs. You can add them ahead of time to put them in groups.</p>}
-        {state.users.map((u) => (
+        {state.users.filter((u) => u.role !== "portal").map((u) => (
           <div key={u.id} className="row between" style={{ padding: "7px 0", borderTop: "1px solid var(--line)" }}>
             <span>{u.name} <span className="small mute">{u.id}</span></span>
             <select value={u.role} onChange={(e) => run("saveUser", { id: u.id, name: u.name, role: e.target.value }, "Saved.")} style={{ width: "auto" }}>
@@ -325,7 +331,7 @@ function GroupForm({ g, onClose }) {
       <div className="kv">
         <label>Name</label><input value={name} onChange={(e) => setName(e.target.value)} />
         <label>Members</label>
-        <div className="row wrap">{state.users.map((u) => <label key={u.id} className="check"><input type="checkbox" checked={members.includes(u.id)} onChange={(e) => setMembers(e.target.checked ? [...members, u.id] : members.filter((x) => x !== u.id))} /> {u.name}</label>)}</div>
+        <div className="row wrap">{state.users.filter((u) => u.role !== "portal").map((u) => <label key={u.id} className="check"><input type="checkbox" checked={members.includes(u.id)} onChange={(e) => setMembers(e.target.checked ? [...members, u.id] : members.filter((x) => x !== u.id))} /> {u.name}</label>)}</div>
       </div>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
         <button className="btn g" onClick={onClose}>Cancel</button>
@@ -427,6 +433,109 @@ function VaultSettings() {
           {templateAdded(state, k) ? <span className="chip teal">Added</span> : <button className="btn sm" onClick={() => run("addTemplate", { template: k }, `${t.name} added. Find it under New and in Reports.`)}>Add</button>}
         </div>
       ))}
+    </div>
+  );
+}
+
+
+// ---- customer portal --------------------------------------------------------
+// People from your own customers, each tied to one customer record. They see
+// only what you share with that customer, must use two-step sign-in and don't
+// count toward your Threadwire plan.
+const api = async (url, method = "GET", body) => {
+  const r = await fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || "That didn't work.");
+  return j;
+};
+
+function CustomerPortal() {
+  const { state, vault, say } = useApp();
+  const customers = Object.values(state.objects).filter((o) => o.type === "customer" && !o.deleted && !o.isTemplate).sort((a, b) => a.title.localeCompare(b.title));
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [email, setEmail] = useState("");
+  const [cust, setCust] = useState("");
+  const [busy, setBusy] = useState(false);
+  const server = vault.mode === "server";
+  const shared = (cid) => Object.values(state.objects).filter((o) => o.portal && !o.deleted && (o.props.p_customer || []).length === 1 && o.props.p_customer[0] === cid).length;
+
+  const load = React.useCallback(async () => {
+    if (!server) {
+      setData({ people: state.users.filter((u) => u.role === "portal").map((u) => ({ id: u.id, email: u.id, full_name: u.name, active: true, two_step: true, customer_id: u.customer, customer_name: state.objects[u.customer]?.title })), invites: [] });
+      return;
+    }
+    try { setData(await api("/api/portal/people")); setErr(""); } catch (e) { setErr(e.message); }
+  }, [server, state.users]); // eslint-disable-line
+  React.useEffect(() => { load(); }, [load]);
+
+  const invite = async () => {
+    if (!server) return say("Invites go out by email once you're signed in to Threadwire. In this demo, switch to Dana Whitfield from your name menu to see the portal.", true);
+    setBusy(true);
+    try {
+      const r = await api("/api/portal/invites", "POST", { email: email.trim(), customer_id: cust });
+      say(r.emailed ? "Invite sent. They'll accept the terms and set up two-step sign-in." : "Invite made, but the email didn't go out. Copy the link from the list.");
+      setEmail("");
+      await load();
+    } catch (e) { say(e.message, true); }
+    finally { setBusy(false); }
+  };
+  const act = async (fn, msg) => { try { await fn(); say(msg); await load(); } catch (e) { say(e.message, true); } };
+
+  const byCustomer = customers.map((c) => ({
+    c,
+    people: (data?.people || []).filter((p) => p.customer_id === c.id),
+    invites: (data?.invites || []).filter((p) => p.customer_id === c.id),
+  }));
+
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <h2>Invite someone from a customer</h2>
+        <p className="small mute" style={{ marginTop: -6 }}>
+          They see only what you share with their company, and can send you drawings and BOMs. Every portal login needs two-step sign-in, and portal people are free: they don't count toward your plan.
+        </p>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their work email" style={{ flex: "1 1 220px" }} />
+          <select value={cust} onChange={(e) => setCust(e.target.value)} style={{ flex: "1 1 200px" }}>
+            <option value="">Which customer?</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+          <button className="btn p" disabled={busy || !cust || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={invite}>{busy ? "Sending…" : "Send invite"}</button>
+        </div>
+        {!customers.length && <p className="small mute">Add your customers first, under New › Customer.</p>}
+        {err && <p className="small" style={{ color: "var(--red)" }}>{err}</p>}
+      </div>
+      {byCustomer.filter((x) => x.people.length || x.invites.length || shared(x.c.id)).map(({ c, people, invites }) => (
+        <div key={c.id} className="card tight" style={{ marginBottom: 12 }}>
+          <div className="row between"><b>{c.title}</b><span className="small mute">{shared(c.id)} shared {shared(c.id) === 1 ? "record" : "records"}</span></div>
+          {people.map((p) => (
+            <div key={p.id} className="row between" style={{ padding: "8px 0", borderTop: "1px solid var(--line)", gap: 10 }}>
+              <span>{p.full_name || p.email} <span className="small mute">{p.email}</span>
+                {" "}{p.active ? <span className="chip teal">Active</span> : <span className="chip red">Turned off</span>}
+                {" "}{p.two_step ? <span className="chip">Two-step on</span> : <span className="chip amber">Two-step not set up yet</span>}
+              </span>
+              {server && (
+                <span className="row" style={{ gap: 6 }}>
+                  {p.two_step && <button className="btn g sm" onClick={async () => { if (await askConfirm(`Reset two-step sign-in for ${p.full_name || p.email}?`, "They're signed out and set it up again the next time they sign in.")) act(() => api(`/api/admin/members/${encodeURIComponent(p.id)}/reset-two-step`, "POST"), "Two-step sign-in reset."); }}>Reset two-step</button>}
+                  <button className={"btn sm" + (p.active ? " d" : "")} onClick={async () => {
+                    if (p.active && !(await askConfirm(`Turn off ${p.full_name || p.email}?`, "They're signed out right away and can't sign in until you turn them back on."))) return;
+                    act(() => api(`/api/portal/people/${encodeURIComponent(p.id)}/active`, "POST", { active: !p.active }), p.active ? "Turned off." : "Turned back on.");
+                  }}>{p.active ? "Turn off" : "Turn on"}</button>
+                </span>
+              )}
+            </div>
+          ))}
+          {invites.map((iv) => (
+            <div key={iv.id} className="row between" style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+              <span>{iv.email} <span className="chip">Invited, expires {fmtDate(iv.expires_at)}</span></span>
+              <button className="btn g sm" onClick={() => act(() => api(`/api/portal/invites/${encodeURIComponent(iv.id)}`, "DELETE"), "Invite cancelled.")}>Cancel invite</button>
+            </div>
+          ))}
+          {!people.length && !invites.length && <div className="small mute" style={{ paddingTop: 8, borderTop: "1px solid var(--line)" }}>Nobody from {c.title} is in the portal yet.</div>}
+        </div>
+      ))}
+      <p className="small mute">To share a drawing, BOM or shipment record, open it and turn on <b>Share in customer portal</b>. It must name exactly one customer, so one customer never sees another's files.</p>
     </div>
   );
 }

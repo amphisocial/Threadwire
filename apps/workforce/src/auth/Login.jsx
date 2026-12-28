@@ -120,6 +120,7 @@ export default function Login({ onAuthed, onCancel }) {
   const [sentTo, setSentTo] = useState("");
   const [step, setStep] = useState("form");        // form | mfa
   const [f, setF] = useState({ company_legal_name: "", state_of_incorporation: "", full_name: "", email: "", password: "" });
+  const [terms, setTerms] = useState(false);
   const [mfaSetup, setMfaSetup] = useState(null);
   const [regInfo, setRegInfo] = useState(null);    // {role, joined, org}
   const [code, setCode] = useState("");
@@ -133,14 +134,14 @@ export default function Login({ onAuthed, onCancel }) {
     try {
       if (mode === "login") {
         const r = await login(f.email, f.password);
-        if (r.mfa_required) { setMfaSetup(null); setRegInfo(null); setStep("mfa"); }
+        if (r.mfa_required) { setMfaSetup(r.mfa_setup || null); setRegInfo(null); setStep("mfa"); }
         else onAuthed();
       } else {
         const r = await register({
           company_legal_name: f.company_legal_name,
           state_of_incorporation: f.state_of_incorporation || null,
           full_name: f.full_name || null,
-          email: f.email, password: f.password,
+          email: f.email, password: f.password, accept_terms: terms,
         });
         setMfaSetup(r.mfa_setup);
         setRegInfo({ role: r.role, joined: r.joined, pending: !!r.pending, org: r.org });
@@ -308,9 +309,15 @@ export default function Login({ onAuthed, onCancel }) {
                   onClick={() => { setErr(""); setSentTo(""); setMode("forgot"); }}>Forgot password?</span>
           </div>
         )}
+        {mode === "register" && (
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, ...muted, margin: "2px 0 12px", lineHeight: 1.45, cursor: "pointer" }}>
+            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>I agree to the <a href="https://threadwire.ai/terms" target="_blank" rel="noreferrer" style={{ color: "#0B7A6E" }}>Threadwire Terms of Service</a>.</span>
+          </label>
+        )}
         {err && <div style={{ color: "#f0563a", fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
 
-        <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submitForm} disabled={busy}>
+        <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submitForm} disabled={busy || (mode === "register" && !terms)}>
           {busy ? "Please wait…" : mode === "login" ? "Continue" : "Create workspace"}
         </button>
 

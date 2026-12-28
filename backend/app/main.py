@@ -94,7 +94,8 @@ async def load_session(request: Request):
                    o.enterprise, o.stripe_customer_id AS org_stripe_customer_id,
                    o.quote_to_order, o.compliance_enabled,
                    o.products AS org_products,
-                   u.product_grants, u.product_restrictions
+                   u.product_grants, u.product_restrictions,
+                   u.portal_customer, u.portal_customer_name
             FROM sessions s
             JOIN users u ON u.id = s.user_id
             JOIN organizations o ON o.id = u.org_id
@@ -103,6 +104,18 @@ async def load_session(request: Request):
 
 
 async def current_user(request: Request) -> dict:
+    """A signed-in member of the company. Customer portal accounts are turned
+    away here, so they reach nothing but Threadwire Docs."""
+    user = await current_user_or_portal(request)
+    if user.get("portal_customer"):
+        raise HTTPException(403, PORTAL_DETAIL)
+    return user
+
+
+PORTAL_DETAIL = "This account is for the customer portal in Threadwire Docs only."
+
+
+async def current_user_or_portal(request: Request) -> dict:
     row = await load_session(request)
     if not row:
         raise HTTPException(401, "Not authenticated")
@@ -112,7 +125,9 @@ async def current_user(request: Request) -> dict:
         raise HTTPException(403, "No Threadwire license seat is assigned")
     if row["approval_status"] == "pending":
         raise HTTPException(403, PENDING_DETAIL)
-    if row["mfa_enabled"] and not row["mfa_passed"]:
+    # Two-step sign-in is required for everyone, staff and customer portal
+    # alike. A session only counts once its code was checked.
+    if not row["mfa_enabled"] or not row["mfa_passed"]:
         raise HTTPException(401, "MFA required")
     return dict(row)
 
@@ -136,7 +151,7 @@ async def seats_used(con, org_id, exclude_user=None) -> int:
     """Users that count toward the plan: active, licensed and approved."""
     return int(await con.fetchval(
         "SELECT count(*) FROM users WHERE org_id=$1 AND is_active AND license_assigned "
-        "AND approval_status='approved' AND ($2::uuid IS NULL OR id <> $2)",
+        "AND approval_status='approved' AND portal_customer IS NULL AND ($2::uuid IS NULL OR id <> $2)",
         org_id, exclude_user) or 0)
 
 
@@ -222,6 +237,7 @@ class RegisterIn(BaseModel):
     full_name: Optional[str] = Field(default=None, max_length=120)
     email: EmailStr
     password: str = Field(min_length=10, max_length=200)
+    accept_terms: bool = False
 
 
 class LoginIn(BaseModel):
@@ -316,6 +332,8 @@ async def companies_search(q: str = ""):
 # --------------------------------------------------------------------------- #
 @app.post("/api/auth/register")
 async def register(body: RegisterIn, resp: Response, background: BackgroundTasks):
+    if not body.accept_terms:
+        raise HTTPException(400, "Please accept the Terms of Service to continue.")
     norm = normalize_name(body.company_legal_name)
     secret = mfa.new_secret()
     async with db.pool().acquire() as con:
@@ -339,10 +357,11 @@ async def register(body: RegisterIn, resp: Response, background: BackgroundTasks
                 org_name, role, joined = body.company_legal_name.strip(), "org_admin", False
 
             user_id = await con.fetchval(
-                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled, approval_status) "
-                "VALUES ($1, $2, $3, $4, $5, $6, false, $7) RETURNING id",
+                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled, approval_status, "
+                "terms_accepted_at, terms_version) "
+                "VALUES ($1, $2, $3, $4, $5, $6, false, $7, now(), $8) RETURNING id",
                 org_id, body.email, body.full_name, hash_password(body.password), role, encrypt_str(secret),
-                "pending" if joined else "approved")
+                "pending" if joined else "approved", settings.terms_version)
             sid = await create_session(con, user_id, mfa_passed=False)
             admins = await con.fetch(
                 "SELECT email FROM users WHERE org_id=$1 AND role='org_admin' AND is_active "
@@ -377,7 +396,7 @@ async def mfa_verify(body: CodeIn, request: Request):
 async def login(body: LoginIn, resp: Response):
     async with db.pool().acquire() as con:
         row = await con.fetchrow(
-            "SELECT u.id, u.email, u.full_name, u.role, u.password_hash, u.mfa_enabled, "
+            "SELECT u.id, u.email, u.full_name, u.role, u.password_hash, u.mfa_enabled, u.mfa_secret, "
             "u.is_active, u.license_assigned, u.approval_status, u.workforce_role, u.workforce_discipline, "
             "o.legal_name "
             "FROM users u JOIN organizations o ON o.id = u.org_id "
@@ -391,12 +410,20 @@ async def login(body: LoginIn, resp: Response):
             raise HTTPException(403, "No Threadwire license seat is assigned")
         if row["approval_status"] == "pending":
             raise HTTPException(403, PENDING_DETAIL)
-        sid = await create_session(con, row["id"], mfa_passed=not row["mfa_enabled"])
+        # Two-step sign-in is required for everyone. Someone who never finished
+        # setting it up is shown the setup again before they get in.
+        setup = None
+        if not row["mfa_enabled"]:
+            secret = decrypt_bytes(row["mfa_secret"]) if row["mfa_secret"] else None
+            if not secret:
+                secret = mfa.new_secret()
+                await con.execute("UPDATE users SET mfa_secret=$1 WHERE id=$2", encrypt_str(secret), row["id"])
+            uri = mfa.provisioning_uri(secret, row["email"])
+            setup = {"otpauth_uri": uri, "qr_svg": mfa.qr_svg(uri), "secret": secret}
+        sid = await create_session(con, row["id"], mfa_passed=False)
 
     set_session_cookie(resp, sid)
-    if row["mfa_enabled"]:
-        return {"mfa_required": True}
-    return user_public(row)
+    return {"mfa_required": True, "mfa_setup": setup} if setup else {"mfa_required": True}
 
 
 @app.post("/api/auth/logout")
@@ -534,7 +561,17 @@ async def reset_password(body: ResetIn, request: Request):
 
 
 @app.get("/api/me")
-async def me(user: dict = Depends(current_user)):
+async def me(user: dict = Depends(current_user_or_portal)):
+    if user.get("portal_customer"):
+        # Customer portal: just enough for Threadwire Docs to know who this is.
+        return {
+            "email": user["email"], "full_name": user["full_name"], "role": "member",
+            "is_active": True, "org": {"legal_name": user["legal_name"]},
+            "org_id": str(user["org_id"]), "products": [], "company_products": [],
+            "is_platform_admin": False,
+            "portal": {"customer": user["portal_customer"], "customer_name": user["portal_customer_name"],
+                       "url": settings.doc_base_url},
+        }
     async with db.pool().acquire() as con:
         used = await usage_today(con, user["user_id"])
     pub = user_public(user)
@@ -582,9 +619,10 @@ async def platform_orgs(user: dict = Depends(current_user)):
     async with db.pool().acquire() as con:
         rows = await con.fetch(
             "SELECT o.id, o.legal_name, o.products, o.plan, o.storage_limit_gb, "
-            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id) AS member_count, "
+            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id AND u.portal_customer IS NULL) AS member_count, "
             "       (SELECT count(*) FROM users u WHERE u.org_id = o.id AND u.is_active AND u.license_assigned "
-            "          AND u.approval_status = 'approved') AS users_used "
+            "          AND u.approval_status = 'approved' AND u.portal_customer IS NULL) AS users_used, "
+            "       (SELECT count(*) FROM users u WHERE u.org_id = o.id AND u.portal_customer IS NOT NULL) AS portal_count "
             "FROM organizations o ORDER BY o.legal_name")
     out = []
     for r in rows:
@@ -593,7 +631,7 @@ async def platform_orgs(user: dict = Depends(current_user)):
                     "products": list(r["products"] or []), "member_count": r["member_count"],
                     "plan": info["key"], "plan_label": info["label"], "plan_users": info["users"],
                     "storage_gb": info["storage_gb"], "storage_limit_gb": r["storage_limit_gb"],
-                    "users_used": r["users_used"]})
+                    "users_used": r["users_used"], "portal_people": r["portal_count"]})
     return out
 
 
@@ -654,7 +692,7 @@ async def platform_org_users(org_id: str, user: dict = Depends(current_user)):
         rows = await con.fetch(
             "SELECT id, email, full_name, role, is_active, "
             "       product_grants, product_restrictions "
-            "FROM users WHERE org_id = $1 ORDER BY email", org_id)
+            "FROM users WHERE org_id = $1 AND portal_customer IS NULL ORDER BY email", org_id)
     base = set(org["products"] or [])
     out = []
     for r in rows:
@@ -1346,11 +1384,11 @@ async def admin_usage(user: dict = Depends(current_user)):
         rows = await con.fetch(
             "SELECT u.id, u.email, u.full_name, u.role, u.plan, u.is_active, u.approval_status, "
             "u.license_assigned, u.workforce_role, u.workforce_discipline, "
-            "u.product_grants, u.product_restrictions, "
+            "u.product_grants, u.product_restrictions, u.mfa_enabled, "
             "COALESCE(d.tokens,0) AS tokens_today "
             "FROM users u LEFT JOIN usage_daily d "
             "ON d.user_id = u.id AND d.usage_date = CURRENT_DATE "
-            "WHERE u.org_id = $1 "
+            "WHERE u.org_id = $1 AND u.portal_customer IS NULL "
             "ORDER BY u.full_name NULLS LAST, u.email",
             user["org_id"],
         )
@@ -1387,6 +1425,7 @@ async def admin_usage(user: dict = Depends(current_user)):
             "is_active": bool(r["is_active"]),
             "license_assigned": bool(r["license_assigned"]),
             "approval_status": r["approval_status"],
+            "two_step": bool(r["mfa_enabled"]),
             "workforce_role": r["workforce_role"] or "viewer",
             "workforce_discipline": r["workforce_discipline"],
             "products": eff,
@@ -1455,7 +1494,7 @@ async def update_member(
             target = await con.fetchrow(
                 "SELECT id, role, is_active, license_assigned, approval_status, "
                 "workforce_role, workforce_discipline "
-                "FROM users WHERE id=$1 AND org_id=$2",
+                "FROM users WHERE id=$1 AND org_id=$2 AND portal_customer IS NULL",
                 member_uuid,
                 user["org_id"],
             )
@@ -1551,7 +1590,7 @@ async def approve_member(member_id: str, body: ApprovalIn, user: dict = Depends(
     async with db.pool().acquire() as con:
         async with con.transaction():
             target = await con.fetchrow(
-                "SELECT id, approval_status FROM users WHERE id=$1 AND org_id=$2 FOR UPDATE",
+                "SELECT id, approval_status FROM users WHERE id=$1 AND org_id=$2 AND portal_customer IS NULL FOR UPDATE",
                 member_uuid, user["org_id"])
             if not target:
                 raise HTTPException(404, "Member not found")
@@ -1580,7 +1619,7 @@ async def company_plan(user: dict = Depends(current_user)):
         org = await con.fetchrow("SELECT plan, storage_limit_gb FROM organizations WHERE id=$1", user["org_id"])
         used = await seats_used(con, user["org_id"])
         pending = await con.fetchval(
-            "SELECT count(*) FROM users WHERE org_id=$1 AND approval_status='pending'", user["org_id"])
+            "SELECT count(*) FROM users WHERE org_id=$1 AND approval_status='pending' AND portal_customer IS NULL", user["org_id"])
         stored = await storage_used_bytes(con, user["org_id"])
     info = plan_info(org and org["plan"], org and org["storage_limit_gb"])
     info.update({"users_used": used, "pending_requests": int(pending or 0), "storage_used_bytes": stored})
@@ -1624,7 +1663,8 @@ async def set_member_allocation(member_id: str, body: AllocationIn, user: dict =
             cap = None
 
             target = await con.fetchrow(
-                "SELECT id, product_grants, product_restrictions FROM users WHERE id=$1 AND org_id=$2",
+                "SELECT id, product_grants, product_restrictions FROM users WHERE id=$1 AND org_id=$2 "
+                "AND portal_customer IS NULL",
                 member_uuid, user["org_id"])
             if not target:
                 raise HTTPException(404, "Member not found")
@@ -2677,6 +2717,7 @@ class AcceptIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=10, max_length=200)
+    accept_terms: bool = False
 
 
 @app.post("/api/invites")
@@ -2708,7 +2749,7 @@ async def list_invites(user: dict = Depends(current_user)):
     async with db.pool().acquire() as con:
         rows = await con.fetch(
             "SELECT id, email, status, created_at, expires_at FROM invites "
-            "WHERE org_id = $1 ORDER BY created_at DESC", user["org_id"])
+            "WHERE org_id = $1 AND portal_customer IS NULL ORDER BY created_at DESC", user["org_id"])
     return [{"id": str(r["id"]), "email": r["email"], "status": r["status"],
              "created_at": r["created_at"].isoformat(), "expires_at": r["expires_at"].isoformat()} for r in rows]
 
@@ -2732,7 +2773,7 @@ async def revoke_invite(invite_id: str, user: dict = Depends(current_user)):
 async def lookup_invite(token: str):
     async with db.pool().acquire() as con:
         r = await con.fetchrow(
-            "SELECT i.email, i.status, i.expires_at, o.legal_name FROM invites i "
+            "SELECT i.email, i.status, i.expires_at, i.portal_customer_name, o.legal_name FROM invites i "
             "JOIN organizations o ON o.id = i.org_id WHERE i.token = $1", token)
     if not r:
         raise HTTPException(404, "Invite not found")
@@ -2740,16 +2781,20 @@ async def lookup_invite(token: str):
         raise HTTPException(410, "This invite is no longer valid")
     if r["expires_at"] < datetime.now(timezone.utc):
         raise HTTPException(410, "This invite has expired")
-    return {"email": r["email"], "org": {"legal_name": r["legal_name"]}}
+    return {"email": r["email"], "org": {"legal_name": r["legal_name"]},
+            "portal_for": r["portal_customer_name"]}
 
 
 @app.post("/api/invites/accept")
 async def accept_invite(body: AcceptIn, resp: Response):
+    if not body.accept_terms:
+        raise HTTPException(400, "Please accept the Terms of Service to continue.")
     secret = mfa.new_secret()
     async with db.pool().acquire() as con:
         async with con.transaction():
             inv = await con.fetchrow(
-                "SELECT id, org_id, email, status, expires_at FROM invites WHERE token = $1 FOR UPDATE",
+                "SELECT id, org_id, email, status, expires_at, portal_customer, portal_customer_name "
+                "FROM invites WHERE token = $1 FOR UPDATE",
                 body.token)
             if not inv or inv["status"] != "pending":
                 raise HTTPException(410, "This invite is no longer valid")
@@ -2757,14 +2802,166 @@ async def accept_invite(body: AcceptIn, resp: Response):
                 raise HTTPException(410, "This invite has expired")
             if await con.fetchval("SELECT 1 FROM users WHERE lower(email) = lower($1)", inv["email"]):
                 raise HTTPException(409, "That email already has an account")
-            await ensure_seat(con, inv["org_id"])
+            portal = inv["portal_customer"]
+            if not portal:
+                await ensure_seat(con, inv["org_id"])  # portal people never take a seat
             full = (body.first_name.strip() + " " + body.last_name.strip()).strip()
             user_id = await con.fetchval(
-                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled) "
-                "VALUES ($1, $2, $3, $4, 'member', $5, false) RETURNING id",
-                inv["org_id"], inv["email"], full, hash_password(body.password), encrypt_str(secret))
+                "INSERT INTO users (org_id, email, full_name, password_hash, role, mfa_secret, mfa_enabled, "
+                "portal_customer, portal_customer_name, terms_accepted_at, terms_version) "
+                "VALUES ($1, $2, $3, $4, 'member', $5, false, $6, $7, now(), $8) RETURNING id",
+                inv["org_id"], inv["email"], full, hash_password(body.password), encrypt_str(secret),
+                portal, inv["portal_customer_name"] if portal else None, settings.terms_version)
             await con.execute("UPDATE invites SET status='accepted', accepted_at=now() WHERE id=$1", inv["id"])
             sid = await create_session(con, user_id, mfa_passed=False)
     set_session_cookie(resp, sid)
     uri = mfa.provisioning_uri(secret, inv["email"])
-    return {"mfa_setup": {"otpauth_uri": uri, "qr_svg": mfa.qr_svg(uri), "secret": secret}, "email": inv["email"]}
+    return {"mfa_setup": {"otpauth_uri": uri, "qr_svg": mfa.qr_svg(uri), "secret": secret}, "email": inv["email"],
+            "next": settings.doc_base_url if portal else None}
+
+# --------------------------------------------------------------------------- #
+# Customer portal
+#
+# A Threadwire customer's admins invite people from that company's own
+# customers. Each portal person belongs to exactly one customer record in the
+# company's Docs vault, signs in only to Threadwire Docs, sees only what is
+# shared with that customer, must use two-step sign-in, and never counts
+# toward the company's plan.
+# --------------------------------------------------------------------------- #
+class PortalInviteIn(BaseModel):
+    email: EmailStr
+    customer_id: str = Field(min_length=1, max_length=80)
+
+
+class ActiveIn(BaseModel):
+    active: bool
+
+
+def require_org_admin(user: dict):
+    if user["role"] not in ("org_admin", "superadmin"):
+        raise HTTPException(403, "Only your company's Threadwire admins can manage the customer portal")
+
+
+async def portal_customer_record(con, org_id, customer_id: str) -> str:
+    """The name of a live customer record in this company's Docs vault, so an
+    invite can only ever point at one of the company's own customers."""
+    name = await con.fetchval(
+        "SELECT title FROM doc_objects WHERE org_id=$1 AND id=$2 AND object_type_id='customer' "
+        "AND NOT deleted AND NOT is_template", org_id, customer_id)
+    if not name:
+        raise HTTPException(404, "That customer isn't in your Docs vault")
+    return name
+
+
+@app.post("/api/portal/invites")
+async def portal_invite(body: PortalInviteIn, user: dict = Depends(current_user)):
+    require_org_admin(user)
+    token = secrets.token_urlsafe(24)
+    expires = datetime.now(timezone.utc) + timedelta(days=7)
+    async with db.pool().acquire() as con:
+        if await con.fetchval("SELECT 1 FROM users WHERE lower(email) = lower($1)", body.email):
+            raise HTTPException(409, "That email already has a Threadwire account")
+        customer_name = await portal_customer_record(con, user["org_id"], body.customer_id)
+        async with con.transaction():
+            # One live invite per email: a new one replaces any older one.
+            await con.execute(
+                "UPDATE invites SET status='revoked' WHERE org_id=$1 AND lower(email)=lower($2) AND status='pending'",
+                user["org_id"], body.email)
+            await con.execute(
+                "INSERT INTO invites (org_id, email, token, invited_by, role, expires_at, portal_customer, portal_customer_name) "
+                "VALUES ($1, $2, $3, $4, 'member', $5, $6, $7)",
+                user["org_id"], body.email, token, user["user_id"], expires, body.customer_id, customer_name)
+    accept_url = settings.app_base_url.rstrip("/") + "/invite?token=" + token
+    org_name = user.get("legal_name") or "Your supplier"
+    inviter = user.get("full_name") or user.get("email") or "An admin"
+    sent = emailer.send_portal_invite_email(body.email, org_name, inviter, customer_name, accept_url)
+    return {"ok": True, "invite_url": accept_url, "emailed": sent}
+
+
+@app.get("/api/portal/people")
+async def portal_people(user: dict = Depends(current_user)):
+    require_org_admin(user)
+    async with db.pool().acquire() as con:
+        people = await con.fetch(
+            "SELECT id, email, full_name, is_active, mfa_enabled, portal_customer, portal_customer_name, "
+            "terms_accepted_at, created_at FROM users WHERE org_id=$1 AND portal_customer IS NOT NULL "
+            "ORDER BY portal_customer_name, email", user["org_id"])
+        invites = await con.fetch(
+            "SELECT id, email, portal_customer, portal_customer_name, created_at, expires_at FROM invites "
+            "WHERE org_id=$1 AND portal_customer IS NOT NULL AND status='pending' AND expires_at > now() "
+            "ORDER BY created_at DESC", user["org_id"])
+    return {
+        "people": [{
+            "id": str(r["id"]), "email": r["email"], "full_name": r["full_name"], "active": bool(r["is_active"]),
+            "two_step": bool(r["mfa_enabled"]), "customer_id": r["portal_customer"],
+            "customer_name": r["portal_customer_name"],
+            "terms_accepted_at": r["terms_accepted_at"].isoformat() if r["terms_accepted_at"] else None,
+        } for r in people],
+        "invites": [{
+            "id": str(r["id"]), "email": r["email"], "customer_id": r["portal_customer"],
+            "customer_name": r["portal_customer_name"], "expires_at": r["expires_at"].isoformat(),
+        } for r in invites],
+    }
+
+
+async def _portal_person(con, org_id, person_id: str):
+    try:
+        pid = uuid.UUID(person_id)
+    except ValueError:
+        raise HTTPException(400, "Bad id")
+    row = await con.fetchrow(
+        "SELECT id FROM users WHERE id=$1 AND org_id=$2 AND portal_customer IS NOT NULL", pid, org_id)
+    if not row:
+        raise HTTPException(404, "That person isn't in your customer portal")
+    return pid
+
+
+@app.post("/api/portal/people/{person_id}/active")
+async def portal_set_active(person_id: str, body: ActiveIn, user: dict = Depends(current_user)):
+    """Turn a customer's login off or back on. Turning it off signs them out
+    everywhere at once."""
+    require_org_admin(user)
+    async with db.pool().acquire() as con:
+        async with con.transaction():
+            pid = await _portal_person(con, user["org_id"], person_id)
+            await con.execute("UPDATE users SET is_active=$1 WHERE id=$2", body.active, pid)
+            if not body.active:
+                await con.execute("DELETE FROM sessions WHERE user_id=$1", pid)
+    return {"ok": True}
+
+
+@app.delete("/api/portal/invites/{invite_id}")
+async def portal_revoke_invite(invite_id: str, user: dict = Depends(current_user)):
+    require_org_admin(user)
+    try:
+        iid = uuid.UUID(invite_id)
+    except ValueError:
+        raise HTTPException(400, "Bad invite id")
+    async with db.pool().acquire() as con:
+        await con.execute(
+            "UPDATE invites SET status='revoked' WHERE id=$1 AND org_id=$2 AND status='pending' "
+            "AND portal_customer IS NOT NULL", iid, user["org_id"])
+    return {"ok": True}
+
+
+@app.post("/api/admin/members/{member_id}/reset-two-step")
+async def reset_two_step(member_id: str, user: dict = Depends(current_user)):
+    """For someone who lost their phone: clears their two-step setup and signs
+    them out. Their next sign-in, with their password, asks them to set it up
+    again. Works for staff and customer portal people in the same company."""
+    require_org_admin(user)
+    try:
+        mid = uuid.UUID(member_id)
+    except ValueError:
+        raise HTTPException(400, "Bad id")
+    if str(mid) == str(user["user_id"]):
+        raise HTTPException(400, "You can't reset your own two-step sign-in. Ask another admin.")
+    async with db.pool().acquire() as con:
+        async with con.transaction():
+            ok = await con.fetchval("SELECT 1 FROM users WHERE id=$1 AND org_id=$2", mid, user["org_id"])
+            if not ok:
+                raise HTTPException(404, "Person not found")
+            await con.execute(
+                "UPDATE users SET mfa_enabled=false, mfa_secret=$1 WHERE id=$2", encrypt_str(mfa.new_secret()), mid)
+            await con.execute("DELETE FROM sessions WHERE user_id=$1", mid)
+    return {"ok": True}

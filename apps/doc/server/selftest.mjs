@@ -2,11 +2,12 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { buildDemoVault, DEMO_USERS } from "../src/core/seed.js";
-import { applyOp, canRead, canEdit, visibleState, currentVersion, retentionDue } from "../src/core/vault.js";
+import { applyOp, canRead, canEdit, visibleState, currentVersion, retentionDue, ensureUser } from "../src/core/vault.js";
 import { search, browseView, relationships } from "../src/core/search.js";
 import { suggestMetadata, answerLocally, summarize, keyInfo } from "../src/core/ai.js";
 import { diffLines, diffStats } from "../src/core/diff.js";
 import { bomDiff } from "../src/core/bom.js";
+import { customersOf } from "../src/core/vault.js";
 
 const blobs = new Map();
 const putBlob = async (text) => { const sha = createHash("sha256").update(text).digest("hex"); blobs.set(sha, text); return { sha, size: Buffer.byteLength(text) }; };
@@ -103,4 +104,55 @@ const byProd = browseView(s, alex, s.views.find((x) => x.id === "v_byproduct"), 
 assert.equal(byProd.folders.length, 1);
 assert.ok(relationships(s, s.objects[prod]).filter((x) => x.dir === "from").length >= 2, "product shows its BOM and shipment");
 console.log("customer revisions setup: ok");
+
+// ---- customer portal ------------------------------------------------------
+const ridge = objs.find((o) => o.title === "Ridgeline Trailers LLC").id;
+const portalA = ensureUser(s, { id: "buyer@harbor.example", name: "Hana Buyer", role: "portal", customer: cust });
+const portalB = ensureUser(s, { id: "eng@ridge.example", name: "Rio Engineer", role: "portal", customer: ridge });
+assert.equal(portalA.role, "portal");
+// Nothing shows until it's shared, except the customer's own record and products.
+assert.equal(canRead(s, portalA, s.objects[bomId]), false, "not shared yet");
+assert.equal(canRead(s, portalA, s.objects[prod]), true, "own product shows");
+assert.equal(canRead(s, portalB, s.objects[prod]), false, "other customer's product hidden");
+assert.throws(() => applyOp(s, alex, "setPortal", { id: hb.id, on: true }), /customer/i);
+applyOp(s, priya, "setPortal", { id: bomId, on: true });
+assert.equal(canRead(s, portalA, s.objects[bomId]), true, "shared BOM shows for its customer");
+assert.equal(canRead(s, portalB, s.objects[bomId]), false, "never for another customer");
+assert.equal(canEdit(s, portalA, s.objects[bomId]), false);
+// A record linked to two customers is never shown in the portal.
+const both = applyOp(s, priya, "createObject", { classId: "c_custdrawing", title: "Shared print", props: { p_customer: [cust, ridge], p_product: prod, p_revision: "A" }, files: await filesFor("p.txt", "print") }).id;
+assert.throws(() => applyOp(s, priya, "setPortal", { id: both, on: true }), /more than one customer/);
+s.objects[both].portal = true;
+assert.equal(canRead(s, portalA, s.objects[both]), false);
+assert.equal(canRead(s, portalB, s.objects[both]), false);
+// Portal people can only add the allowed kinds, always for their own customer.
+assert.throws(() => applyOp(s, portalA, "createObject", { classId: "c_contract", title: "x" }), /can't add/);
+const up = applyOp(s, portalA, "createObject", { classId: "c_custdrawing", title: "BR-100 drawing rev B", props: { p_customer: [ridge], p_product: prod, p_revision: "B" }, files: await filesFor("dwg.txt", "drawing rev B") }).id;
+assert.deepEqual(s.objects[up].props.p_customer, [cust], "upload is forced to their own customer");
+assert.equal(canRead(s, portalA, s.objects[up]), true);
+assert.equal(canRead(s, portalB, s.objects[up]), false);
+assert.equal(canRead(s, priya, s.objects[up]), true, "staff see customer uploads");
+const ridgeProd = applyOp(s, priya, "createObject", { type: "product", classId: "c_product", title: "Axle mount AM-7", props: { p_customer: [ridge], p_partno: "AM-7" } }).id;
+const xFiles = await filesFor("x.txt", "x");
+assert.throws(() => applyOp(s, portalA, "createObject", { classId: "c_custdrawing", title: "sneaky", props: { p_product: ridgeProd, p_revision: "A" }, files: xFiles }), /link/);
+// Everything else is off limits.
+for (const op of ["updateMetadata", "checkOut", "transition", "comment", "createShareLink", "setPortal", "saveUser", "remove"])
+  assert.throws(() => applyOp(s, portalA, op, { id: bomId }), /customer portal|can't/i, op);
+// What the portal sees is trimmed down.
+const ps = visibleState(s, portalA);
+const seen = Object.keys(ps.objects);
+assert.ok(seen.includes(bomId) && seen.includes(up) && !seen.includes(both) && !seen.includes(hb.id));
+assert.ok(Object.values(ps.objects).every((o) => customersOf(o).length === 1 && customersOf(o)[0] === cust || o.id === cust));
+assert.equal(ps.audit.length, 0);
+assert.equal(ps.groups.length, 0);
+assert.ok(Object.values(ps.objects).every((o) => !(o.comments || []).length));
+assert.ok(!ps.users.some((u) => u.id === portalB.id), "other customers' people stay hidden");
+// A portal identity can't be turned into staff by the sign-in data.
+const again = ensureUser(s, { id: "buyer@harbor.example", name: "Hana Buyer", role: "portal", customer: cust });
+assert.equal(again.role, "portal");
+assert.throws(() => applyOp(s, alex, "saveUser", { id: portalA.id, role: "admin" }), /customer portal/);
+assert.ok(!(s.groups.find((g) => g.id === "g_approvers").members.includes(portalA.id)));
+applyOp(s, priya, "setPortal", { id: bomId, on: false });
+assert.equal(canRead(s, portalA, s.objects[bomId]), false, "unsharing hides it again");
+console.log("customer portal: ok");
 console.log("ALL CHECKS PASSED");

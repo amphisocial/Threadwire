@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./ThreadWire.jsx";
 import Login from "./auth/Login.jsx";
 import Admin from "./auth/Admin.jsx";
+import Terms from "./legal/Terms.jsx";
 import InviteAccept from "./auth/InviteAccept.jsx";
 import ResetPassword from "./auth/ResetPassword.jsx";
 import Profile, { PlanBadge } from "./auth/Profile.jsx";
@@ -27,7 +28,8 @@ function Root() {
   const refresh = () =>
     getMe().then((u) => setState({ loading: false, user: u })).catch(() => setState({ loading: false, user: null }));
 
-  useEffect(() => { if (!inviteToken && !isReset) refresh(); }, []);
+  const isTerms = /^\/terms\/?$/.test(window.location.pathname);
+  useEffect(() => { if (!inviteToken && !isReset && !isTerms) refresh(); }, []);
 
   // Stripe Checkout return: confirm the session, then clean the URL and refresh.
   useEffect(() => {
@@ -43,6 +45,7 @@ function Root() {
 
   // Invite link always wins — public accept flow.
   if (inviteToken) return <InviteAccept token={inviteToken} />;
+  if (/^\/terms\/?$/.test(window.location.pathname)) return <Terms />;
   // Password reset link from email — public, no session needed.
   if (isReset) return <ResetPassword token={params.get("token") || ""} />;
 
