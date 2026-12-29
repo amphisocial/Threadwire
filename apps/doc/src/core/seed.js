@@ -262,6 +262,13 @@ Prepared by {{Owner}}.`)], { p_customer: [north], p_owner: priya.id }, { isTempl
   // 15. A part built to the customer's drawing and BOM: two customer
   // revisions, the one released for build now, and what shipped at each.
   op(alex, "addTemplate", { template: "customer_revisions" });
+  op(alex, "addTemplate", { template: "customer_ecos" });
+  // The customer runs its own engineering changes and sends the ECO with each
+  // new drawing revision. These are kept as Customer ECO records with the
+  // customer's own paperwork, and linked to the revisions they changed.
+  const eco = async (number, title, dateOffset, text) => doc(alex, "c_custeco", `${number} ${title}`, [file(`${number}.md`, text)], { p_customer: [harbor], p_econumber: number, p_ecodate: d(dateOffset), p_owner: alex.id }, { type: "eco" });
+  const ecoB = await eco("ECO-2207", "Release PB-2 for production", -95, "# Harbor Marine engineering change order ECO-2207\n\nAffected part: HM-PB-2 pontoon bracket\nNew revision: B\nReason for change: first production release after prototype trials.\nEffectivity: all orders from this date.\nDisposition of stock: not applicable.");
+  const ecoC = await eco("ECO-2311", "Add third gusset and isolation pad to PB-2", -30, "# Harbor Marine engineering change order ECO-2311\n\nAffected parts: HM-PB-2 drawing and bill of materials\nOld revision: B. New revision: C\nReason for change: field reports of cracking at the base plate weld on high-load pontoons.\nChange: add a third gusset, add an EPDM isolation pad under the base plate, increase bolts from 4 to 6.\nEffectivity: next order after release.\nDisposition of stock: use up rev B parts already built.");
   const pb2 = mk(alex, "product", "c_product", "Pontoon bracket PB-2", { p_customer: [harbor], p_partno: "HM-PB-2", p_owner: alex.id, p_status: "Active" });
   const bom = (rev, screws, gusset) => `Find,Part number,Description,Qty
 1,AL-6061-PL,Base plate 6061-T6 3/8 in,1
@@ -269,16 +276,16 @@ Prepared by {{Owner}}.`)], { p_customer: [north], p_owner: priya.id }, { isTempl
 3,SS-316-HHB,Hex bolt 316 SS 3/8-16 x 1.25,${screws}
 4,SS-316-NUT,Nylock nut 316 SS 3/8-16,${screws}
 ${rev === "C" ? "5,EPDM-PAD-2,EPDM isolation pad,1\n" : ""}`;
-  const pbBom = await doc(alex, "c_custbom", "HM-PB-2 bill of materials", [file("HM-PB-2 BOM.csv", bom("B", 4, 2), "text/csv")], { p_customer: [harbor], p_product: pb2, p_revision: "B", p_owner: alex.id });
+  const pbBom = await doc(alex, "c_custbom", "HM-PB-2 bill of materials", [file("HM-PB-2 BOM.csv", bom("B", 4, 2), "text/csv")], { p_customer: [harbor], p_product: pb2, p_revision: "B", p_ecos: [ecoB], p_owner: alex.id });
   move(sam, pbBom, "t_cr_release", { signatureName: sam.name, comment: "Rev B checked against the drawing" });
-  const pbDwg = await doc(alex, "c_custdrawing", "HM-PB-2 bracket drawing", [file("HM-PB-2 drawing notes.md", "# HM-PB-2 pontoon bracket, rev B\n\nMaterial 6061-T6. Weld per AWS D1.2. Break all edges 0.02 in.")], { p_customer: [harbor], p_product: pb2, p_docnumber: "HM-PB-2", p_revision: "B", p_owner: alex.id });
+  const pbDwg = await doc(alex, "c_custdrawing", "HM-PB-2 bracket drawing", [file("HM-PB-2 drawing notes.md", "# HM-PB-2 pontoon bracket, rev B\n\nMaterial 6061-T6. Weld per AWS D1.2. Break all edges 0.02 in.")], { p_customer: [harbor], p_product: pb2, p_docnumber: "HM-PB-2", p_revision: "B", p_ecos: [ecoB], p_owner: alex.id });
   move(sam, pbDwg, "t_cr_release", { signatureName: sam.name });
   await doc(priya, "c_shipment", "Harbor PO 7781 - 120 x HM-PB-2", [file("PO-7781 certificate of conformance.md", "# Certificate of conformance\n\n120 pcs HM-PB-2 rev B, lot 24-311, built to Harbor Marine drawing HM-PB-2 rev B.")], { p_customer: [harbor], p_product: pb2, p_revbuilt: "B", p_qty: 120, p_shipdate: d(-50), p_order: "PO-7781", p_lot: "24-311" }, { type: "shipment" });
   // Harbor sends rev C: a third gusset, longer bolts count, and an isolation pad.
   for (const [id, text, name] of [[pbBom, bom("C", 6, 3), "HM-PB-2 BOM.csv"], [pbDwg, "# HM-PB-2 pontoon bracket, rev C\n\nMaterial 6061-T6. Weld per AWS D1.2. Break all edges 0.02 in.\nAdd third gusset. Add EPDM isolation pad under base plate.", "HM-PB-2 drawing notes.md"]]) {
-    move(alex, id, "t_cr_newrev", { comment: "Rev C received from Harbor Marine" });
+    move(alex, id, "t_cr_newrev", { comment: "Rev C received from Harbor Marine under ECO-2311" });
     op(alex, "checkOut", { id });
-    op(alex, "updateMetadata", { id, props: { ...s.objects[id].props, p_revision: "C" } });
+    op(alex, "updateMetadata", { id, props: { ...s.objects[id].props, p_revision: "C", p_ecos: [ecoC] } });
     op(alex, "checkIn", { id, replaceFile: await file(name, text, name.endsWith(".csv") ? "text/csv" : "text/markdown"), comment: "Rev C from customer" });
     move(sam, id, "t_cr_release", { signatureName: sam.name });
   }

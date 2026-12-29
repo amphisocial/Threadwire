@@ -177,7 +177,7 @@ export default function NewDocument({ opts, onClose }) {
                   {state.props.find((p) => p.id === pid)?.name}{cls.required.includes(pid) ? " *" : ""}
                   {sugg && sugg.props[pid] !== undefined && JSON.stringify(sugg.props[pid]) === JSON.stringify(props[pid]) ? <Sparkles size={11} style={{ marginLeft: 4, color: "#7AA7FF" }} /> : null}
                 </label>
-                <PropInput propId={pid} value={props[pid]} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />
+                <PropInput propId={pid} value={props[pid]} scope={props} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />
               </React.Fragment>
             ))}
           </div>

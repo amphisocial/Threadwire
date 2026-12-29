@@ -7,7 +7,7 @@ import { search, browseView, relationships } from "../src/core/search.js";
 import { suggestMetadata, answerLocally, summarize, keyInfo } from "../src/core/ai.js";
 import { diffLines, diffStats } from "../src/core/diff.js";
 import { bomDiff } from "../src/core/bom.js";
-import { customersOf } from "../src/core/vault.js";
+import { customersOf, ecosOf, ecoRevisions, ecoUsedBy, TEMPLATES } from "../src/core/vault.js";
 
 const blobs = new Map();
 const putBlob = async (text) => { const sha = createHash("sha256").update(text).digest("hex"); blobs.set(sha, text); return { sha, size: Buffer.byteLength(text) }; };
@@ -80,7 +80,7 @@ const pbd = bomDiff(pbv[0].files[0].text, pbv.at(-1).files[0].text);
 console.log("HM-PB-2 rev B to C:", JSON.stringify(pbd));
 assert.equal(pbd.added.length, 1);
 assert.equal(pbd.changed.length, 3);
-assert.deepEqual(s.settings.templates, ["customer_revisions"]);
+assert.deepEqual(s.settings.templates, ["customer_revisions", "customer_ecos"]);
 const cust = harbor.id;
 const prod = applyOp(s, priya, "createObject", { type: "product", classId: "c_product", title: "Bracket BR-100", props: { p_customer: [cust], p_partno: "BR-100" } }).id;
 const bomText = (q) => `Find,Part number,Description,Qty\n1,PL-1,Plate,1\n2,SC-4,Screw,${q}\n`;
@@ -155,4 +155,65 @@ assert.ok(!(s.groups.find((g) => g.id === "g_approvers").members.includes(portal
 applyOp(s, priya, "setPortal", { id: bomId, on: false });
 assert.equal(canRead(s, portalA, s.objects[bomId]), false, "unsharing hides it again");
 console.log("customer portal: ok");
+
+// ---- customer ECOs ----------------------------------------------------------
+{
+  // The sample vault links Harbor's ECOs to each revision of the PB-2 drawing.
+  const dwg = objs.find((o) => o.title === "HM-PB-2 bracket drawing");
+  const revs = ecoRevisions(s, dwg).map((r) => [r.revision, r.ecos.map((id) => s.objects[id].props.p_econumber)]);
+  assert.deepEqual(revs, [["B", ["ECO-2207"]], ["C", ["ECO-2311"]]]);
+  assert.ok(s.classes.find((c) => c.id === "c_custdrawing").props.includes("p_ecos"));
+  assert.ok(s.classes.find((c) => c.id === "c_drawing").props.includes("p_ecos"), "ordinary drawings take ECOs too");
+  // Adding the ECO setup before the revisions setup still gives drawings the field.
+  const v2 = { ...JSON.parse(JSON.stringify(s)), classes: s.classes.filter((c) => !["c_custdrawing", "c_custbom"].includes(c.id)).map((c) => ({ ...c, props: c.props.filter((p) => p !== "p_ecos") })) };
+  v2.settings.templates = ["customer_ecos"];
+  applyOp(v2, alex, "addTemplate", { template: "customer_revisions" });
+  assert.ok(v2.classes.find((c) => c.id === "c_custdrawing").props.includes("p_ecos"));
+  assert.ok(TEMPLATES.customer_ecos.extendClasses);
+
+  // Staff record an ECO and link it to a released drawing without unlocking it.
+  const eFiles = await filesFor("ECO-9001.txt", "Engineering change ECO-9001: wider slot");
+  assert.throws(() => applyOp(s, priya, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-9001", props: { p_customer: [cust] } }), /ECO number/);
+  assert.throws(() => applyOp(s, priya, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-9001", props: { p_customer: [cust, ridge], p_econumber: "ECO-9001" } }), /one customer/);
+  const e1 = applyOp(s, priya, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-9001 wider slot", props: { p_customer: [cust], p_econumber: "ECO-9001" }, files: eFiles }).id;
+  const rel = applyOp(s, priya, "createObject", { classId: "c_custdrawing", title: "BR-100 drawing", props: { p_customer: [cust], p_product: prod, p_revision: "C" }, files: await filesFor("br.txt", "BR-100 rev C") }).id;
+  applyOp(s, sam, "transition", { id: rel, transition: "t_cr_release", signatureName: "Sam Rivera" });
+  assert.equal(canEdit(s, priya, s.objects[rel]), false, "released drawing is locked");
+  const nv = s.objects[rel].versions.length;
+  applyOp(s, priya, "linkEco", { id: rel, eco: e1 });
+  assert.deepEqual(ecosOf(s, s.objects[rel]), [e1]);
+  assert.equal(s.objects[rel].versions.length, nv + 1, "a link is kept as a new version");
+  assert.equal(s.objects[rel].workflow.state, "released", "still released");
+  assert.deepEqual(ecoUsedBy(s, e1).map((o) => o.id), [rel]);
+  assert.ok(s.audit.some((a) => a.action === "eco-linked" && a.objectId === rel));
+  // One customer's ECO can never be tied to another customer's drawing.
+  const e2 = applyOp(s, priya, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-77 other", props: { p_customer: [ridge], p_econumber: "ECO-77" } }).id;
+  assert.throws(() => applyOp(s, priya, "linkEco", { id: rel, eco: e2 }), /different customer/);
+  assert.throws(() => applyOp(s, priya, "createObject", { classId: "c_custdrawing", title: "mix", props: { p_customer: [cust], p_product: prod, p_revision: "A", p_ecos: [e2] }, files: xFiles }), /different customer/);
+  assert.throws(() => applyOp(s, priya, "updateMetadata", { id: e1, props: { p_customer: [ridge] } }), /Unlink/);
+  // Someone who can only read can't link.
+  s.objects[rel].acl = { read: ["everyone"], edit: ["user:" + sam.id] };
+  assert.throws(() => applyOp(s, chris, "linkEco", { id: rel, eco: e1, on: false }), /can't change/);
+  s.objects[rel].acl = null;
+  // Sharing the drawing in the portal shares its ECO with that customer only.
+  assert.equal(canRead(s, portalA, s.objects[e1]), false);
+  applyOp(s, priya, "setPortal", { id: rel, on: true });
+  assert.equal(canRead(s, portalA, s.objects[e1]), true, "ECO goes with the shared drawing");
+  assert.equal(canRead(s, portalB, s.objects[e1]), false);
+  assert.equal(canRead(s, portalB, s.objects[e2]), false, "not shared yet");
+  // A customer sends a new revision with their own ECO in the portal.
+  const pe = applyOp(s, portalA, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-9002", props: { p_customer: [ridge], p_econumber: "ECO-9002" }, files: await filesFor("e.txt", "ECO-9002") }).id;
+  assert.deepEqual(s.objects[pe].props.p_customer, [cust], "forced to their own customer");
+  const pd = applyOp(s, portalA, "createObject", { classId: "c_custdrawing", title: "BR-100 rev D", props: { p_product: prod, p_revision: "D", p_ecos: [pe] }, files: await filesFor("d.txt", "rev D") }).id;
+  assert.deepEqual(ecosOf(s, s.objects[pd]), [pe]);
+  assert.throws(() => applyOp(s, portalA, "createObject", { classId: "c_custdrawing", title: "x", props: { p_product: prod, p_revision: "E", p_ecos: [e2] }, files: xFiles }), /link/);
+  assert.throws(() => applyOp(s, portalA, "linkEco", { id: pd, eco: e1 }), /customer portal/);
+  const ps2 = visibleState(s, portalB);
+  assert.ok(!Object.values(ps2.objects).some((o) => o.type === "eco" && customersOf(o)[0] !== ridge), "no other customer's ECOs");
+  // Unlinking keeps the ECO.
+  applyOp(s, priya, "linkEco", { id: rel, eco: e1, on: false });
+  assert.deepEqual(ecosOf(s, s.objects[rel]), []);
+  assert.ok(s.objects[e1] && !s.objects[e1].deleted);
+}
+console.log("customer ECOs: ok");
 console.log("ALL CHECKS PASSED");

@@ -6,6 +6,7 @@ import {
 import { useApp, Modal, PropInput, PropValue, StateChip, FileBadge, fmtDate, ago, size, useAsync, askBox } from "./common.jsx";
 import {
   getClass, getWorkflow, getType, userName, stateOf, canEdit, isAdmin, isApprover, effectiveAcl, currentVersion, retentionDue, displayValue,
+  ecoPropOf, ecosOf, ecoRevisions, ecoUsedBy, canChangeLinks,
 } from "../core/vault.js";
 import { relationships } from "../core/search.js";
 import { diffLines, diffStats } from "../core/diff.js";
@@ -27,7 +28,7 @@ const TABS = [
 ];
 
 export default function ObjectPanel({ id, onClose, initialTab }) {
-  const { state, user, run, vault } = useApp();
+  const { state, user, run, vault, open } = useApp();
   const obj = state.objects[id];
   const type = getType(state, obj.type);
   const [tab, setTab] = useState(initialTab || (type.hasFiles ? "preview" : "related"));
@@ -65,6 +66,8 @@ export default function ObjectPanel({ id, onClose, initialTab }) {
               {obj.deleted && <span className="chip red">Deleted</span>}
               {obj.isTemplate && <span className="chip teal">Template</span>}
               {obj.portal && <span className="chip teal">In customer portal</span>}
+              {ecosOf(state, obj).map((eid) => state.objects[eid] && <button key={eid} className="chip" style={{ cursor: "pointer" }} onClick={() => open(eid)} title="Open this customer ECO">{state.objects[eid].props.p_econumber || state.objects[eid].title}</button>)}
+              {obj.type === "eco" && <span className="chip">Used by {ecoUsedBy(state, obj.id).length}</span>}
               {(state.users.find((u) => u.id === obj.createdBy) || {}).role === "portal" && <span className="chip">Sent by customer</span>}
             </div>
           </div>
@@ -207,6 +210,7 @@ function Details({ obj }) {
 
   return (
     <div>
+      {ecoPropOf(state, obj) && <EcoCard obj={obj} />}
       <div className="row between" style={{ marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Details</h3>
         <div className="row">
@@ -245,7 +249,7 @@ function Details({ obj }) {
             {ecls?.props.map((pid) => (
               <React.Fragment key={pid}>
                 <label>{state.props.find((p) => p.id === pid)?.name}{ecls.required.includes(pid) ? " *" : ""}</label>
-                <PropInput propId={pid} value={props[pid]} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />
+                <PropInput propId={pid} value={props[pid]} scope={props} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />
               </React.Fragment>
             ))}
           </div>
@@ -261,6 +265,107 @@ function Details({ obj }) {
 }
 
 // ---------------------------------------------------------------------------
+// The customer's engineering changes behind this drawing or BOM: which ECOs
+// apply now, which came with each revision, and the ECO paperwork itself.
+function EcoCard({ obj }) {
+  const { state, user, run, open } = useApp();
+  const [adding, setAdding] = useState(false);
+  const linked = ecosOf(state, obj).map((id) => state.objects[id]).filter(Boolean);
+  const byRev = ecoRevisions(state, obj);
+  const may = canChangeLinks(state, user, obj) && (!obj.checkedOutBy || obj.checkedOutBy === user.id);
+  const cs = [].concat(obj.props.p_customer || []);
+  const others = Object.values(state.objects)
+    .filter((o) => o.type === "eco" && !o.deleted && !linked.includes(o) && cs.length === 1 && [].concat(o.props.p_customer || []).join() === cs[0])
+    .sort((a, b) => (b.props.p_ecodate || b.createdAt).localeCompare(a.props.p_ecodate || a.createdAt));
+  const unlink = async (e) => {
+    if (await askBox({ title: "Unlink this ECO?", message: `${e.title} will no longer be listed on ${obj.title}. The ECO itself stays in the vault.`, ok: "Unlink" })) run("linkEco", { id: obj.id, eco: e.id, on: false }, "Unlinked.");
+  };
+  return (
+    <div className="card" style={{ marginBottom: 18 }}>
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>Customer ECOs</h3>
+        {may && cs.length === 1 && <button className="btn sm" onClick={() => setAdding(true)}><FileText size={13} /> Record a new ECO</button>}
+      </div>
+      {linked.length === 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>No customer ECO is linked to this {obj.props.p_revision ? `revision (${obj.props.p_revision})` : "record"} yet.</p>}
+      {linked.map((e) => {
+        const ev = currentVersion(e);
+        return (
+          <div key={e.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+            <div className="row between wrap" style={{ gap: 8 }}>
+              <span style={{ cursor: "pointer" }} onClick={() => open(e.id)}><b>{e.props.p_econumber || "ECO"}</b> {e.title.replace(e.props.p_econumber || "", "").trim()}</span>
+              <span className="small mute">{e.props.p_ecodate ? fmtDate(e.props.p_ecodate) : ""}</span>
+            </div>
+            <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+              {ev.files.map((f) => <DownloadButton key={f.sha} obj={e} file={f} />)}
+              {ev.files.length === 0 && <span className="small mute">No ECO document attached.</span>}
+              {may && <button className="btn g sm" onClick={() => unlink(e)}>Unlink</button>}
+            </div>
+          </div>
+        );
+      })}
+      {may && others.length > 0 && (
+        <select value="" onChange={(e) => e.target.value && run("linkEco", { id: obj.id, eco: e.target.value }, "ECO linked.")} style={{ marginTop: 10, width: "auto", minWidth: 220 }}>
+          <option value="">Link an ECO this customer already sent…</option>
+          {others.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
+        </select>
+      )}
+      {cs.length !== 1 && <p className="small mute" style={{ margin: "8px 0 0" }}>Keep exactly one customer on this record to link that customer's ECOs.</p>}
+      {byRev.length > 1 && (
+        <div className="small" style={{ marginTop: 12 }}>
+          <div className="mute" style={{ marginBottom: 4 }}>By revision</div>
+          {byRev.map((r) => <div key={r.revision || "-"}>{r.revision ? `Revision ${r.revision}` : "No revision"}: {r.ecos.map((id) => state.objects[id]?.props.p_econumber || state.objects[id]?.title || "(removed)").join(", ")}</div>)}
+        </div>
+      )}
+      {adding && <NewEco obj={obj} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+function NewEco({ obj, onClose }) {
+  const { state, vault, run, say } = useApp();
+  const cls = state.classes.find((c) => c.type === "eco");
+  const [number, setNumber] = useState("");
+  const [what, setWhat] = useState("");
+  const [date, setDate] = useState("");
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const up = [];
+      for (const file of files) {
+        const f = await readFile(file);
+        await vault.putFile(f);
+        up.push({ name: f.name, size: f.size, mime: f.mime, sha: f.sha, text: f.text });
+      }
+      const num = number.trim();
+      const r = await run("createObject", { type: "eco", classId: cls.id, title: `${num} ${what.trim()}`.trim(), files: up, props: { p_customer: [].concat(obj.props.p_customer || []), p_econumber: num, p_ecodate: date || undefined } });
+      await run("linkEco", { id: obj.id, eco: r.id });
+      say(`${num} recorded and linked to ${obj.title}.`);
+      onClose();
+    } catch (e) { setBusy(false); }
+  };
+  if (!cls) return null;
+  return (
+    <Modal title="Record a customer ECO" onClose={onClose}>
+      <p style={{ marginTop: 0 }}>Keep the customer's ECO number and the ECO documents they sent, linked to {obj.title}.</p>
+      <div className="kv">
+        <label>ECO number *</label><input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="ECO-2311" autoFocus />
+        <label>What changed</label><input value={what} onChange={(e) => setWhat(e.target.value)} placeholder="Add third gusset" />
+        <label>ECO date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <label className={"drop" + (files.length ? " on" : "")} style={{ display: "block", marginTop: 12 }}>
+        <input type="file" multiple hidden onChange={(e) => setFiles([...e.target.files])} />
+        <Paperclip size={20} /><div>{files.length ? files.map((f) => f.name).join(", ") : "Attach the customer's ECO documents"}</div>
+      </label>
+      <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+        <button className="btn g" onClick={onClose}>Cancel</button>
+        <button className="btn p" onClick={go} disabled={busy || !number.trim()}>{busy ? "Saving…" : "Save and link"}</button>
+      </div>
+    </Modal>
+  );
+}
+
 function Workflow({ obj }) {
   const { state, user, run } = useApp();
   const wf = obj.workflow && getWorkflow(state, obj.workflow.id);

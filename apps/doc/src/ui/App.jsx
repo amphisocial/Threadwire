@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Home as HomeIcon, Search as SearchIcon, FolderTree, Inbox, Lock, Star, MessageSquare, BarChart3, Settings, Trash2, Bell, Plus,
-  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Package, Layers, RotateCcw, Sun, Moon,
+  Clock, LogOut, Menu, FileText, Building2, FolderKanban, Truck, Box, Package, GitPullRequest, Layers, RotateCcw, Sun, Moon,
 } from "lucide-react";
 import { Ctx, ago, askBox } from "./common.jsx";
 import { CSS } from "./styles.js";
@@ -17,7 +17,7 @@ import Reports from "./Reports.jsx";
 import Admin from "./Admin.jsx";
 import { isAdmin } from "../core/vault.js";
 
-const TYPE_ICON = { document: FileText, customer: Building2, project: FolderKanban, supplier: Truck, product: Box, shipment: Package };
+const TYPE_ICON = { document: FileText, customer: Building2, project: FolderKanban, supplier: Truck, product: Box, shipment: Package, eco: GitPullRequest };
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, "");
