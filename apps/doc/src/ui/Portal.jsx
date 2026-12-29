@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Upload, LogOut, Sun, Moon, Box, FileText, Package, X, RotateCcw } from "lucide-react";
 import { CSS } from "./styles.js";
 import { getTheme, setTheme } from "./theme.js";
-import { currentVersion, getClass } from "../core/vault.js";
+import { currentVersion, getClass, ecoPropOf, ecosOf } from "../core/vault.js";
 import { readFile } from "../core/extract.js";
 
 // What someone from a customer sees: only the records their supplier shares
@@ -26,13 +26,18 @@ export default function Portal({ vault }) {
   const customer = state.objects[user.customer];
   const all = Object.values(state.objects).filter((o) => !o.deleted && o.id !== user.customer);
   const products = all.filter((o) => o.type === "product").sort((a, b) => a.title.localeCompare(b.title));
-  const forProduct = (pid) => all.filter((o) => o.type !== "product" && [].concat(o.props.p_product || []).includes(pid));
-  const loose = all.filter((o) => o.type !== "product" && !products.some((p) => [].concat(o.props.p_product || []).includes(p.id)));
-  const uploadClasses = state.classes.filter((c) => c.portalUpload);
+  // ECOs show on the drawings and BOMs they belong to; only ones linked to
+  // nothing here are listed on their own.
+  const linkedEcos = new Set(all.flatMap((o) => ecosOf(state, o)));
+  const listed = all.filter((o) => o.type !== "product" && !(o.type === "eco" && linkedEcos.has(o.id)));
+  const forProduct = (pid) => listed.filter((o) => [].concat(o.props.p_product || []).includes(pid));
+  const loose = listed.filter((o) => !products.some((p) => [].concat(o.props.p_product || []).includes(p.id)));
+  const uploadClasses = state.classes.filter((c) => c.portalUpload && c.type === "document");
+  const ecoClass = state.classes.find((c) => c.portalUpload && c.type === "eco");
 
-  const download = async (o) => {
+  const download = async (o, file) => {
     const v = currentVersion(o);
-    const f = v && v.files && v.files[0];
+    const f = file || (v && v.files && v.files[0]);
     if (!f) return say("There's no file on this one.", true);
     try {
       const url = await vault.blobUrl(o.id, f.sha);
@@ -61,6 +66,13 @@ export default function Portal({ vault }) {
             {st ? <span className="chip"><i style={{ background: st.color }} />{st.name}</span> : null}
             {mine ? <span className="chip teal">Sent by you</span> : null}
           </div>
+          {ecosOf(state, o).map((id) => state.objects[id]).filter(Boolean).map((e) => (
+            <div key={e.id} className="small" style={{ marginTop: 4, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <span className="chip">{e.props.p_econumber || "ECO"}</span>
+              <span className="mute">{e.title.replace(e.props.p_econumber || "", "").trim() || "Your engineering change"}</span>
+              {(currentVersion(e)?.files || []).map((f) => <button key={f.sha} className="btn g sm" onClick={() => download(e, f)}><Download size={12} /> {f.name}</button>)}
+            </div>
+          ))}
           <div className="small mute" style={{ marginTop: 3 }}>
             {cls ? cls.name : ""}
             {o.type === "shipment" && o.props.p_qty ? ` · ${o.props.p_qty} pcs` : ""}
@@ -135,21 +147,25 @@ export default function Portal({ vault }) {
           )}
         </div>
 
-        {send && <SendForm vault={vault} classes={uploadClasses} products={products} initial={send} onClose={() => setSend(null)} say={say} />}
+        {send && <SendForm vault={vault} classes={uploadClasses} ecoClass={ecoClass} products={products} initial={send} onClose={() => setSend(null)} say={say} />}
         {toast && <div className={"toast" + (toast.err ? " err" : "")} role="status">{toast.text}</div>}
       </div>
     </>
   );
 }
 
-function SendForm({ vault, classes, products, initial, onClose, say }) {
+function SendForm({ vault, classes, ecoClass, products, initial, onClose, say }) {
   const [classId, setClassId] = useState(classes[0] ? classes[0].id : "");
   const [product, setProduct] = useState(initial.product || (products[0] ? products[0].id : ""));
   const [rev, setRev] = useState("");
   const [title, setTitle] = useState("");
   const [files, setFiles] = useState([]);
+  const [eco, setEco] = useState("");
+  const [ecoWhat, setEcoWhat] = useState("");
+  const [ecoFiles, setEcoFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const cls = classes.find((c) => c.id === classId);
+  const ecoPid = cls && ecoClass ? ecoPropOf(vault.state, { classId: cls.id }) : null;
   const needsProduct = cls && cls.props.includes("p_product");
   const needsRev = cls && cls.props.includes("p_revision");
   const prod = products.find((p) => p.id === product);
@@ -158,13 +174,13 @@ function SendForm({ vault, classes, products, initial, onClose, say }) {
     if (!title && prod && cls) setTitle(`${prod.props.p_partno || prod.title} ${cls.name.toLowerCase()}`);
   }, [classId, product]); // eslint-disable-line
 
-  const pick = async (list) => {
+  const pick = async (list, set = setFiles) => {
     const out = [];
     for (const f of list) {
       if (f.size > 50 * 1024 * 1024) { say(`${f.name} is over 50 MB, so it was skipped.`, true); continue; }
       out.push(await readFile(f));
     }
-    setFiles(out.slice(0, 5));
+    set(out.slice(0, 5));
   };
 
   const submit = async (e) => {
@@ -174,10 +190,24 @@ function SendForm({ vault, classes, products, initial, onClose, say }) {
     if (needsRev && !rev.trim()) return say("Enter the revision.", true);
     setBusy(true);
     try {
-      for (const f of files) await vault.putFile(f);
+      for (const f of [...files, ...ecoFiles]) await vault.putFile(f);
       const props = {};
       if (needsProduct) props.p_product = product;
       if (needsRev) props.p_revision = rev.trim();
+      const num = eco.trim();
+      if (ecoPid && num) {
+        // Reuse the ECO if this company already sent one with that number.
+        const known = Object.values(vault.state.objects).find((o) => o.type === "eco" && !o.deleted && String(o.props.p_econumber || "").toLowerCase() === num.toLowerCase());
+        let ecoId = known && known.id;
+        if (!ecoId) {
+          const r = await vault.op("createObject", {
+            type: "eco", classId: ecoClass.id, title: `${num} ${ecoWhat.trim()}`.trim(), props: { p_econumber: num },
+            files: ecoFiles.map(({ name, size, mime, sha, text }) => ({ name, size, mime, sha, text })),
+          });
+          ecoId = r.id;
+        }
+        props[ecoPid] = [ecoId];
+      }
       await vault.op("createObject", {
         type: "document", classId, title: title.trim() || files[0].name, props,
         files: files.map(({ name, size, mime, sha, text }) => ({ name, size, mime, sha, text })),
@@ -217,6 +247,19 @@ function SendForm({ vault, classes, products, initial, onClose, say }) {
             <input type="file" multiple onChange={(e) => pick([...e.target.files])} />
             {files.map((f) => <div key={f.sha} className="small mute">{f.name}</div>)}
           </div>
+          {ecoPid && (<>
+            <label>Your ECO number</label>
+            <input value={eco} onChange={(e) => setEco(e.target.value)} placeholder="Optional, for example ECO-2311" />
+            {eco.trim() && (<>
+              <label>What changed</label>
+              <input value={ecoWhat} onChange={(e) => setEcoWhat(e.target.value)} placeholder="Optional" />
+              <label>ECO documents</label>
+              <div>
+                <input type="file" multiple onChange={(e) => pick([...e.target.files], setEcoFiles)} />
+                {ecoFiles.map((f) => <div key={f.sha} className="small mute">{f.name}</div>)}
+              </div>
+            </>)}
+          </>)}
         </div>
         <p className="small mute">It goes to {vault.state.name} for review. Only your company and theirs can see it.</p>
         <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>

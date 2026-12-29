@@ -491,6 +491,7 @@ export const OPS = {
     const props = cleanProps(s, cls, a.props);
     if (cls.props.includes("p_owner") && !props.p_owner) props.p_owner = user.id;
     checkRequired(s, cls, props);
+    checkSameCustomer(s, cls, props);
     const files = type.hasFiles ? cleanFiles(a.files) : [];
     const id = uid(type.id === "document" ? "d" : type.id.slice(0, 3));
     const obj = {
@@ -552,6 +553,11 @@ export const OPS = {
     for (const [k, v] of Object.entries(a.props || {})) if (v === null || v === "") delete merged[k];
     const props = cleanProps(s, cls, merged);
     checkRequired(s, cls, props);
+    checkSameCustomer(s, cls, props);
+    if (getType(s, obj.type)?.sameCustomer && JSON.stringify(customersOf({ props })) !== JSON.stringify(customersOf(obj))) {
+      const used = ecoUsedBy(s, obj.id);
+      if (used.length) bad(`${used.length === 1 ? used[0].title + " is" : used.length + " records are"} linked to this under its current customer. Unlink ${used.length === 1 ? "it" : "them"} first.`);
+    }
     const title = a.title !== undefined ? String(a.title).trim().slice(0, 300) || obj.title : obj.title;
     const changed = [];
     if (title !== obj.title) changed.push("Name");
@@ -1000,6 +1006,30 @@ export const OPS = {
   },
 
   // Share a record with the customer it belongs to, in the customer portal.
+  // Link or unlink a customer ECO. It's reference information about why the
+  // revision changed, not a change to the drawing itself, so it is allowed on
+  // a released (locked) record too, by anyone who may edit it otherwise. Each
+  // change is kept as a new version and in the history.
+  linkEco(s, user, a, now) {
+    const obj = mustObj(s, a.id);
+    if (!canChangeLinks(s, user, obj)) deny("You can't change this.");
+    if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} has this checked out.`);
+    const pid = ecoPropOf(s, obj);
+    if (!pid) bad("This kind of record doesn't take customer ECOs.");
+    const eco = mustObj(s, a.eco);
+    if (eco.type !== "eco" || eco.deleted || !canRead(s, user, eco)) bad("Pick a customer ECO.");
+    const list = ecosOf(s, obj);
+    const on = a.on !== false;
+    if (on === list.includes(eco.id)) return { id: obj.id };
+    const props = { ...obj.props, [pid]: on ? [...list, eco.id] : list.filter((x) => x !== eco.id) };
+    if (!props[pid].length) delete props[pid];
+    checkSameCustomer(s, getClass(s, obj.classId), props);
+    const v = newVersion(s, user, obj, { props, comment: (on ? "Linked " : "Unlinked ") + eco.title }, now);
+    if (on) shareLinkedEcos(s, user, obj, now);
+    audit(s, user, on ? "eco-linked" : "eco-unlinked", obj, eco.title, now);
+    return { id: obj.id, v: v.v };
+  },
+
   setPortal(s, user, a, now) {
     const obj = mustObj(s, a.id);
     if (isPortal(user) || !canRead(s, user, obj)) deny("You can't share this.");
@@ -1010,6 +1040,7 @@ export const OPS = {
     if (on && !customersOf(obj).length) bad("Pick the customer in its details first, so the portal knows who may see it.");
     if (on && customersOf(obj).length > 1) bad("This is linked to more than one customer. Keep just one customer on it before you share it, so no customer sees another's files.");
     obj.portal = on;
+    if (on) shareLinkedEcos(s, user, obj, now);
     audit(s, user, on ? "shared-in-portal" : "unshared-in-portal", obj, customersOf(obj).map((id) => s.objects[id]?.title || id).join(", "), now);
     return { id: obj.id, portal: on };
   },
@@ -1021,10 +1052,11 @@ export const OPS = {
     const added = [];
     for (const x of t.objectTypes) if (!getType(s, x.id)) { s.objectTypes.push(clone(x)); added.push(x.plural); }
     for (const x of t.props) if (!getProp(s, x.id)) s.props.push(clone(x));
-    for (const x of t.workflows) if (!getWorkflow(s, x.id)) s.workflows.push(clone(x));
+    for (const x of t.workflows || []) if (!getWorkflow(s, x.id)) s.workflows.push(clone(x));
     for (const x of t.classes) if (!getClass(s, x.id)) { s.classes.push({ defaultAcl: null, ...clone(x) }); added.push(x.name); }
     for (const x of t.views) if (!s.views.some((v) => v.id === x.id)) s.views.push({ builtin: false, shared: true, owner: user.id, ...clone(x) });
     s.settings.templates = [...new Set([...(s.settings.templates || []), a.template])];
+    extendTemplateClasses(s);
     audit(s, user, "structure-changed", null, `Added ${t.name}`, now);
     return { added };
   },
@@ -1134,7 +1166,118 @@ export const TEMPLATES = {
       { id: "v_shipments", name: "Shipments by customer", filter: { type: "shipment" }, groupBy: ["p_customer", "p_product"] },
     ],
   },
+  customer_ecos: {
+    name: "Customer engineering changes (ECOs)",
+    summary: "For shops whose customers run their own engineering changes: keep each customer's ECO number and the ECO documents they send, and link them to the drawings and BOMs they change, revision by revision.",
+    objectTypes: [
+      // sameCustomer: a record can only link to an ECO of its own customer.
+      { id: "eco", name: "Customer ECO", plural: "Customer ECOs", icon: "git-pull-request", hasFiles: true, sameCustomer: true },
+    ],
+    props: [
+      { id: "p_econumber", name: "ECO number", type: "text" },
+      { id: "p_ecodate", name: "ECO date", type: "date" },
+      { id: "p_ecos", name: "Customer ECOs", type: "lookup", lookup: "eco", multi: true },
+    ],
+    workflows: [],
+    classes: [
+      { id: "c_custeco", type: "eco", name: "Customer ECO", props: ["p_customer", "p_econumber", "p_ecodate", "p_owner"], required: ["p_customer", "p_econumber"], workflow: null, portalUpload: true, retention: { basis: "created", years: 10, action: "review" }, keywords: "eco ecn ecr engineering change order notice request reason for change affected parts effectivity disposition" },
+    ],
+    // Classes that get an "ECOs" field when they are in the vault, now or later.
+    extendClasses: { c_custdrawing: ["p_ecos"], c_custbom: ["p_ecos"], c_drawing: ["p_ecos"] },
+    views: [
+      { id: "v_ecos", name: "Customer ECOs by customer", filter: { type: "eco" }, groupBy: ["p_customer"] },
+    ],
+  },
 };
+
+function extendTemplateClasses(s) {
+  for (const key of (s.settings && s.settings.templates) || []) {
+    const t = TEMPLATES[key];
+    if (!t || !t.extendClasses) continue;
+    for (const [cid, pids] of Object.entries(t.extendClasses)) {
+      const c = getClass(s, cid);
+      if (!c) continue;
+      for (const pid of pids) if (getProp(s, pid) && !c.props.includes(pid)) c.props.push(pid);
+    }
+  }
+}
+
+// --- Customer ECOs ---------------------------------------------------------
+
+// The field on this record's class that links to customer ECOs, if any.
+export function ecoPropOf(s, obj) {
+  const cls = obj && getClass(s, obj.classId);
+  if (!cls) return null;
+  return cls.props.find((pid) => { const p = getProp(s, pid); return p && p.type === "lookup" && p.lookup === "eco"; }) || null;
+}
+
+export function ecosOf(s, obj) {
+  const pid = ecoPropOf(s, obj);
+  return pid ? [].concat(obj.props[pid] || []) : [];
+}
+
+// Which ECOs came with each revision, oldest first, from the version history.
+export function ecoRevisions(s, obj) {
+  const pid = ecoPropOf(s, obj);
+  if (!pid) return [];
+  const out = [];
+  for (const v of obj.versions) {
+    const rev = (v.props && v.props.p_revision) || "";
+    let row = out.find((r) => r.revision === rev);
+    if (!row) { row = { revision: rev, ecos: [], since: v.at }; out.push(row); }
+    for (const id of [].concat((v.props && v.props[pid]) || [])) if (!row.ecos.includes(id)) row.ecos.push(id);
+  }
+  return out.filter((r) => r.ecos.length);
+}
+
+// Drawings, BOMs and other records that name this ECO now.
+export function ecoUsedBy(s, ecoId) {
+  return Object.values(s.objects).filter((o) => !o.deleted && ecosOf(s, o).includes(ecoId));
+}
+
+// Who may add or remove links and sharing on a record, even while it is
+// released and locked: an admin, whoever made it, or anyone who may edit it.
+export function canChangeLinks(s, user, obj) {
+  if (!user || !obj || obj.deleted || isPortal(user) || !canRead(s, user, obj)) return false;
+  if (isAdmin(user) || obj.createdBy === user.id) return true;
+  return (effectiveAcl(s, obj).edit || []).some((p) => principalMatches(s, user, p));
+}
+
+// A record may only link to records of a "sameCustomer" type (customer ECOs)
+// that belong to its own customer, so one customer's changes can never be
+// tied to another customer's drawing.
+function checkSameCustomer(s, cls, props) {
+  const own = getType(s, cls.type);
+  if (own && own.sameCustomer && customersOf({ props }).length > 1) bad(`A ${own.name.toLowerCase()} belongs to one customer. Keep just one.`);
+  for (const pid of cls.props) {
+    const p = getProp(s, pid);
+    if (!p || p.type !== "lookup" || props[pid] == null) continue;
+    const t = getType(s, p.lookup);
+    if (!t || !t.sameCustomer) continue;
+    const mine = new Set(customersOf({ props }));
+    for (const id of [].concat(props[pid])) {
+      const o = s.objects[id];
+      const theirs = customersOf(o);
+      if (!mine.size) bad(`Pick the customer first, then link ${t.plural.toLowerCase()}.`);
+      if (!theirs.length || theirs.some((c) => !mine.has(c))) bad(`${o.title} belongs to a different customer than this record.`);
+    }
+  }
+}
+
+// When a record is shared in the customer portal, the ECOs behind it go with
+// it, as long as they belong to that same one customer.
+function shareLinkedEcos(s, user, obj, now) {
+  const cs = customersOf(obj);
+  if (!obj.portal || cs.length !== 1) return;
+  for (const id of ecosOf(s, obj)) {
+    const e = s.objects[id];
+    if (!e || e.portal || e.deleted) continue;
+    const ec = customersOf(e);
+    if (ec.length !== 1 || ec[0] !== cs[0]) continue;
+    e.portal = true;
+    audit(s, user, "shared-in-portal", e, `With ${obj.title}`, now);
+  }
+}
 
 export function templateAdded(s, key) {
   return ((s.settings && s.settings.templates) || []).includes(key);

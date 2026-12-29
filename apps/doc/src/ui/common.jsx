@@ -93,7 +93,9 @@ export function askBox(opts) {
 }
 
 // One input for any property type.
-export function PropInput({ propId, value, onChange, disabled }) {
+// scope: the other details of the record being filled in, so a link to a
+// customer's own records (their ECOs) only offers that customer's.
+export function PropInput({ propId, value, onChange, disabled, scope }) {
   const { state } = useApp();
   const p = getProp(state, propId);
   if (!p) return null;
@@ -114,7 +116,10 @@ export function PropInput({ propId, value, onChange, disabled }) {
     );
   }
   if (p.type === "lookup") {
-    const opts = Object.values(state.objects).filter((o) => o.type === p.lookup && !o.deleted).sort((a, b) => a.title.localeCompare(b.title));
+    const lt = state.objectTypes.find((t) => t.id === p.lookup);
+    const mine = [].concat((scope && scope.p_customer) || []);
+    const fits = (o) => !lt || !lt.sameCustomer || (mine.length > 0 && [].concat(o.props.p_customer || []).every((c) => mine.includes(c)));
+    const opts = Object.values(state.objects).filter((o) => o.type === p.lookup && !o.deleted && fits(o)).sort((a, b) => a.title.localeCompare(b.title));
     const vals = [].concat(value || []);
     if (!p.multi) {
       return (

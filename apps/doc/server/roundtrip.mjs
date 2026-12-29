@@ -80,6 +80,12 @@ try {
   await step("share link", () => vault.applyOp(s, alex, "createShareLink", { id: d0.id, days: 7 }));
   await step("saved view", () => vault.applyOp(s, alex, "saveView", { name: "Mine", filter: { props: {} }, groupBy: ["class"] }));
   await step("customer revisions setup", () => vault.applyOp(s, alex, "addTemplate", { template: "customer_revisions" }));
+  await step("customer ECO linked to a released drawing", () => {
+    vault.applyOp(s, alex, "addTemplate", { template: "customer_ecos" });
+    const dwg = Object.values(s.objects).find((o) => o.classId === "c_custdrawing" && vault.customersOf(o).length === 1 && !o.deleted);
+    const e = vault.applyOp(s, alex, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-RT-1 test", props: { p_customer: vault.customersOf(dwg), p_econumber: "ECO-RT-1" } });
+    vault.applyOp(s, alex, "linkEco", { id: dwg.id, eco: e.id });
+  });
   const sha = crypto.createHash("sha256").update("new text").digest("hex");
   await step("check out", () => vault.applyOp(s, alex, "checkOut", { id: d1.id }));
   await step("check in a new file", () => vault.applyOp(s, alex, "checkIn", { id: d1.id, files: [{ name: "new.txt", size: 8, mime: "text/plain", sha, text: "new text" }] }));

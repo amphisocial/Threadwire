@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useApp, fmtDate } from "./common.jsx";
-import { getClass, stateOf, retentionDue, userName, templateAdded } from "../core/vault.js";
+import { getClass, stateOf, retentionDue, userName, templateAdded, ecoRevisions } from "../core/vault.js";
 
 function Bars({ rows, onPick }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -31,6 +31,13 @@ function CustomerRevisions() {
   const released = (pid, cls) => revDocs.filter((o) => one(o.props.p_product) === pid && o.classId === cls && o.workflow && o.workflow.state === "released").sort((a, b) => (a.modifiedAt < b.modifiedAt ? 1 : -1))[0];
   const waiting = revDocs.filter((o) => o.workflow && o.workflow.state === "received");
   const shipments = Object.values(state.objects).filter((o) => o.type === "shipment" && live(o)).sort((a, b) => ((a.props.p_shipdate || "") < (b.props.p_shipdate || "") ? 1 : -1));
+  // The customer ECO numbers that came with one revision of a drawing.
+  const ecoFor = (doc, rev) => {
+    if (!doc || !rev) return "";
+    const row = ecoRevisions(state, doc).find((r) => r.revision === rev);
+    return row ? row.ecos.map((id) => state.objects[id]?.props.p_econumber || state.objects[id]?.title || "").filter(Boolean).join(", ") : "";
+  };
+  const hasEcos = templateAdded(state, "customer_ecos");
   const Line = ({ o, left, right }) => (
     <div className="row between small" style={{ padding: "7px 0", borderTop: "1px solid var(--line)", cursor: "pointer", gap: 10 }} onClick={() => open(o.id)}>
       <span>{left}</span><span className="mute" style={{ textAlign: "right" }}>{right}</span>
@@ -46,7 +53,7 @@ function CustomerRevisions() {
           {products.map((p) => {
             const d = released(p.id, "c_custdrawing");
             const b = released(p.id, "c_custbom");
-            return <Line key={p.id} o={p} left={<>{p.title}<span className="mute"> · {name(one(p.props.p_customer))}</span></>} right={d || b ? `Drawing rev ${d ? d.props.p_revision || "?" : "none"} · BOM rev ${b ? b.props.p_revision || "?" : "none"}` : "Nothing released yet"} />;
+            return <Line key={p.id} o={p} left={<>{p.title}<span className="mute"> · {name(one(p.props.p_customer))}</span></>} right={d || b ? `Drawing rev ${d ? d.props.p_revision || "?" : "none"}${d && ecoFor(d, d.props.p_revision) ? ` (${ecoFor(d, d.props.p_revision)})` : ""} · BOM rev ${b ? b.props.p_revision || "?" : "none"}` : "Nothing released yet"} />;
           })}
         </div>
         <div className="card">
@@ -59,7 +66,7 @@ function CustomerRevisions() {
           {shipments.length === 0 && <div className="mute small">No shipments recorded yet.</div>}
           {shipments.length > 0 && (
             <table className="list">
-              <thead><tr><th>Ship date</th><th>Customer</th><th>Product</th><th>Revision built</th><th>Qty</th><th className="hide-sm">Order</th></tr></thead>
+              <thead><tr><th>Ship date</th><th>Customer</th><th>Product</th><th>Revision built</th>{hasEcos && <th className="hide-sm">Customer ECO</th>}<th>Qty</th><th className="hide-sm">Order</th></tr></thead>
               <tbody>
                 {shipments.slice(0, 200).map((o) => {
                   const pid = one(o.props.p_product);
@@ -71,6 +78,7 @@ function CustomerRevisions() {
                       <td className="small">{name(one(o.props.p_customer))}</td>
                       <td>{name(pid)}</td>
                       <td>{o.props.p_revbuilt || "?"}{old && <span className="chip amber" style={{ marginLeft: 6 }} title="The drawing released for build now has another revision">Now rev {d.props.p_revision}</span>}</td>
+                      {hasEcos && <td className="hide-sm small">{ecoFor(d, o.props.p_revbuilt)}</td>}
                       <td className="small">{o.props.p_qty ?? ""}</td>
                       <td className="hide-sm small mute">{o.props.p_order || ""}</td>
                     </tr>
