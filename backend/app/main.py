@@ -9,7 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
 from typing import List, Optional
 from pydantic import BaseModel, EmailStr, Field
 
@@ -44,6 +45,49 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="ThreadWire API", lifespan=lifespan)
+
+
+# Field names people see, for the messages below.
+_FIELD_NAMES = {
+    "email": "email address", "password": "password", "company_legal_name": "company name",
+    "full_name": "name", "state_of_incorporation": "state", "code": "code", "token": "link",
+}
+
+
+def _plain_validation_message(errors) -> str:
+    """Turn FastAPI's list of input errors into one sentence a person can act on."""
+    for e in errors or []:
+        loc = [x for x in (e.get("loc") or []) if x not in ("body", "query", "path")]
+        field = str(loc[-1]) if loc else ""
+        kind = str(e.get("type") or "")
+        ctx = e.get("ctx") or {}
+        name = _FIELD_NAMES.get(field, field.replace("_", " ") or "details")
+        if field == "password" and "too_short" in kind:
+            return f"Use a password of at least {ctx.get('min_length', 10)} characters."
+        if field == "email" or "email" in kind:
+            return "Enter a valid email address."
+        if "missing" in kind:
+            return f"Fill in the {name}."
+        if "too_short" in kind:
+            return f"The {name} is too short."
+        if "too_long" in kind:
+            return f"The {name} is too long."
+        return f"Check the {name}."
+    return "Check the details and try again."
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError):
+    # Keep the field list for API callers, but make "detail" a sentence so
+    # the apps can show it as it is.
+    return JSONResponse(status_code=422, content={"detail": _plain_validation_message(exc.errors()), "errors": jsonable_errors(exc.errors())})
+
+
+def jsonable_errors(errors):
+    out = []
+    for e in errors or []:
+        out.append({"loc": [str(x) for x in (e.get("loc") or [])], "msg": str(e.get("msg") or ""), "type": str(e.get("type") or "")})
+    return out
 app.include_router(case_studies.router)  # /api/case-studies (public read, site-admin write)
 app.include_router(workforce.router)     # /api/workforce (member read, org-admin write)
 app.include_router(agents.router)        # /api/agents (AI Studio agent builder + runs + inbox)

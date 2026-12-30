@@ -19,7 +19,7 @@ export default function SignIn() {
     try {
       const r = mfa ? await post("/api/auth/mfa/verify", { code }) : await post("/api/auth/login", { email, password });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || "That didn't work. Check your details and try again.");
+      if (!r.ok) { const d = body.detail; throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => (x && x.msg) || "").join(" ") || "Check your details and try again." : "That didn't work. Check your details and try again."); }
       if (!mfa && body.mfa_required) { setSetup(body.mfa_setup || null); setMfa(true); setBusy(false); return; }
       location.reload();
     } catch (e2) {
