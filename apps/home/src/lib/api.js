@@ -5,7 +5,10 @@ async function jsonOrThrow(res) {
   if (res.ok) return res.json();
   let detail = "Request failed";
   try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
-  throw new Error(detail);
+  // Older servers send a list of field errors; never show "[object Object]".
+  if (Array.isArray(detail)) detail = detail.map((d) => (d && d.msg) || String(d)).join(" ");
+  else if (detail && typeof detail === "object") detail = detail.msg || detail.message || "Request failed";
+  throw new Error(String(detail));
 }
 
 const opts = (method, body) => ({

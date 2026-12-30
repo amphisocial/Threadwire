@@ -193,7 +193,7 @@ export class LocalVault extends Emitter {
 async function j(res) {
   if (res.ok) return res.json();
   let msg = "Something went wrong. Try again.";
-  try { const b = await res.json(); msg = b.detail || b.error || msg; } catch { /* keep default */ }
+  try { const b = await res.json(); const d = b.detail || b.error; if (typeof d === "string") msg = d; else if (Array.isArray(d)) msg = d.map((x) => (x && x.msg) || "").join(" ") || msg; } catch { /* keep default */ }
   const e = new Error(msg);
   e.status = res.status;
   throw e;

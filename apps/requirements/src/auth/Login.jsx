@@ -137,6 +137,7 @@ export default function Login({ onAuthed, onCancel }) {
         if (r.mfa_required) { setMfaSetup(r.mfa_setup || null); setRegInfo(null); setStep("mfa"); }
         else onAuthed();
       } else {
+        if (f.password.length < 10) throw new Error("Use a password of at least 10 characters.");
         const r = await register({
           company_legal_name: f.company_legal_name,
           state_of_incorporation: f.state_of_incorporation || null,
@@ -302,6 +303,9 @@ export default function Login({ onAuthed, onCancel }) {
         <input style={input} type="email" placeholder="Work email" value={f.email} onChange={upd("email")} />
         <input style={input} type="password" placeholder={mode === "login" ? "Password" : "Password (min 10 characters)"}
                value={f.password} onChange={upd("password")} onKeyDown={(e) => e.key === "Enter" && submitForm()} />
+        {mode !== "login" && f.password.length > 0 && f.password.length < 10 && (
+          <div style={{ ...muted, fontSize: 12.5, margin: "-6px 0 10px" }}>{10 - f.password.length} more character{10 - f.password.length === 1 ? "" : "s"} needed.</div>
+        )}
 
         {mode === "login" && (
           <div style={{ textAlign: "right", margin: "-4px 0 10px" }}>
