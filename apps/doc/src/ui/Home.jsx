@@ -195,5 +195,7 @@ export function describe(a) {
     "assignment-done": "completed a task on", "rolled-back": "restored an older version of", "files-added": "added files to", archived: "archived",
     "retention-review": "flagged for retention review", "duplicate-detected": "added a duplicate of", "workflow-set": "set the workflow of",
     "legal-hold-on": "put a legal hold on", "template-on": "made a template from", "template-off": "stopped using as a template", "legal-hold-off": "lifted the legal hold on",
+    released: "released", revised: "started a new revision of", "approver-added": "added an approver to", "file-removed": "removed a file from",
+    "file-related": "tied a file to an ECO on", "eco-linked": "linked an ECO to", "eco-unlinked": "unlinked an ECO from",
   })[a.action] || a.action.replace(/-/g, " ");
 }

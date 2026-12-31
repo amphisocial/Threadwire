@@ -14,6 +14,7 @@ import { bomDiff } from "../core/bom.js";
 import { summarize, keyInfo, suggestMetadata } from "../core/ai.js";
 import { readFile } from "../core/extract.js";
 import { describe } from "./Home.jsx";
+import Controlled from "./Controlled.jsx";
 
 const TABS = [
   ["preview", "Preview"],
@@ -27,7 +28,15 @@ const TABS = [
   ["history", "History"],
 ];
 
-export default function ObjectPanel({ id, onClose, initialTab }) {
+export default function ObjectPanel(props) {
+  const { state } = useApp();
+  const o = state.objects[props.id];
+  // Numbered documents with lettered revisions have their own panel.
+  if (o && o.revs && o.revs.length) return <Controlled {...props} />;
+  return <PlainPanel {...props} />;
+}
+
+function PlainPanel({ id, onClose, initialTab }) {
   const { state, user, run, vault, open } = useApp();
   const obj = state.objects[id];
   const type = getType(state, obj.type);
@@ -115,7 +124,7 @@ ObjectPanel.Missing = function Missing({ onClose }) {
   );
 };
 
-function DownloadButton({ obj, file, label }) {
+export function DownloadButton({ obj, file, label }) {
   const { vault, say } = useApp();
   const go = async () => {
     try {
@@ -179,7 +188,7 @@ function AckBanner({ obj }) {
 }
 
 // ---------------------------------------------------------------------------
-function Details({ obj }) {
+export function Details({ obj }) {
   const { state, user, run } = useApp();
   const cls = getClass(state, obj.classId);
   const editable = canEdit(state, user, obj) && (!obj.checkedOutBy || obj.checkedOutBy === user.id);
@@ -210,7 +219,7 @@ function Details({ obj }) {
 
   return (
     <div>
-      {ecoPropOf(state, obj) && <EcoCard obj={obj} />}
+      {ecoPropOf(state, obj) && !obj.revs && <EcoCard obj={obj} />}
       <div className="row between" style={{ marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Details</h3>
         <div className="row">
@@ -244,12 +253,14 @@ function Details({ obj }) {
             <label>Name</label><input value={title} onChange={(e) => setTitle(e.target.value)} />
             <label>Class</label>
             <select value={classId} onChange={(e) => setClassId(e.target.value)}>
-              {state.classes.filter((c) => c.type === obj.type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {state.classes.filter((c) => c.type === obj.type && !!c.controlled === !!obj.revs).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             {ecls?.props.map((pid) => (
               <React.Fragment key={pid}>
                 <label>{state.props.find((p) => p.id === pid)?.name}{ecls.required.includes(pid) ? " *" : ""}</label>
-                <PropInput propId={pid} value={props[pid]} scope={props} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />
+                {obj.revs && (pid === "p_docnumber" || pid === "p_revision")
+                  ? <span className="mute">{obj.props[pid]} <span className="small">(set by the system)</span></span>
+                  : <PropInput propId={pid} value={props[pid]} scope={props} onChange={(v) => setProps((p) => ({ ...p, [pid]: v }))} />}
               </React.Fragment>
             ))}
           </div>
@@ -259,7 +270,7 @@ function Details({ obj }) {
           </div>
         </div>
       )}
-      {!editable && <p className="small mute" style={{ marginTop: 14 }}>{obj.checkedOutBy && obj.checkedOutBy !== user.id ? `${userName(state, obj.checkedOutBy)} has this checked out.` : stateOf(state, obj)?.locked ? `This is locked while it's ${stateOf(state, obj).name.toLowerCase()}. Move it back in its workflow to change it.` : "You can read this document but not change it."}</p>}
+      {!editable && <p className="small mute" style={{ marginTop: 14 }}>{obj.checkedOutBy && obj.checkedOutBy !== user.id ? `${userName(state, obj.checkedOutBy)} has this checked out.` : stateOf(state, obj)?.locked ? (obj.revs ? `Rev ${obj.revs[obj.revs.length - 1].letter} is ${stateOf(state, obj).name.toLowerCase()}, so its details are locked. Start a new revision to change them.` : `This is locked while it's ${stateOf(state, obj).name.toLowerCase()}. Move it back in its workflow to change it.`) : "You can read this document but not change it."}</p>}
     </div>
   );
 }
@@ -321,7 +332,7 @@ function EcoCard({ obj }) {
   );
 }
 
-function NewEco({ obj, onClose }) {
+export function NewEco({ obj, onClose, onCreated }) {
   const { state, vault, run, say } = useApp();
   const cls = state.classes.find((c) => c.type === "eco");
   const [number, setNumber] = useState("");
@@ -340,7 +351,8 @@ function NewEco({ obj, onClose }) {
       }
       const num = number.trim();
       const r = await run("createObject", { type: "eco", classId: cls.id, title: `${num} ${what.trim()}`.trim(), files: up, props: { p_customer: [].concat(obj.props.p_customer || []), p_econumber: num, p_ecodate: date || undefined } });
-      await run("linkEco", { id: obj.id, eco: r.id });
+      if (onCreated) await onCreated(r.id);
+      else await run("linkEco", { id: obj.id, eco: r.id });
       say(`${num} recorded and linked to ${obj.title}.`);
       onClose();
     } catch (e) { setBusy(false); }
@@ -693,7 +705,7 @@ function Related({ obj }) {
   );
 }
 
-function Comments({ obj }) {
+export function Comments({ obj }) {
   const { state, run } = useApp();
   const [text, setText] = useState("");
   return (
@@ -768,7 +780,7 @@ const PRINCIPALS = (state) => [
   ...state.users.filter((u) => u.role !== "portal").map((u) => ["user:" + u.id, u.name]),
 ];
 
-function Access({ obj, onClose }) {
+export function Access({ obj, onClose }) {
   const { state, user, run, vault, say } = useApp();
   const acl = effectiveAcl(state, obj);
   const [read, setRead] = useState(acl.read);
@@ -870,7 +882,7 @@ function Access({ obj, onClose }) {
   );
 }
 
-function AuditTrail({ obj }) {
+export function AuditTrail({ obj }) {
   const { state } = useApp();
   const rows = state.audit.filter((a) => a.objectId === obj.id).reverse();
   return (

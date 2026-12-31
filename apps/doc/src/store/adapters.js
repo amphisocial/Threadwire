@@ -7,7 +7,7 @@
 //   preview and whenever the document API can't be reached, so the app always
 //   works. It runs the same rules from src/core/vault.js.
 
-import { applyOp, visibleState, getUser } from "../core/vault.js";
+import { applyOp, visibleState, getUser, upgradeVault } from "../core/vault.js";
 import { buildDemoVault, DEMO_USERS } from "../core/seed.js";
 import { answerLocally } from "../core/ai.js";
 import { sha256Hex } from "../core/extract.js";
@@ -101,6 +101,7 @@ export class LocalVault extends Emitter {
     this.urls = new Map();
     let s = await tx(this.db, "kv", "readonly", (st) => st.get("vault"));
     if (!s) s = await this.seed();
+    if (upgradeVault(s)) await tx(this.db, "kv", "readwrite", (st) => st.put(s, "vault"));
     this.full = s;
     const saved = store.get("twdocs.user");
     this.user = getUser(s, saved) || s.users.find((u) => u.role === "admin") || s.users[0];

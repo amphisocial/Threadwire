@@ -180,6 +180,12 @@ export function emptyVault(name = "Company vault", now = Date.now()) {
   };
 }
 
+export function newVault(name = "Company vault", now = Date.now()) {
+  const s = emptyVault(name, now);
+  upgradeVault(s);
+  return s;
+}
+
 // ---------------------------------------------------------------------------
 // Lookups
 // ---------------------------------------------------------------------------
@@ -201,6 +207,8 @@ export function currentVersion(obj) {
 }
 
 export function stateOf(s, obj) {
+  // A controlled document's state is its newest revision's.
+  if (obj.revs && obj.revs.length) return REV_STATES[obj.revs[obj.revs.length - 1].state] || null;
   if (!obj.workflow) return null;
   const wf = getWorkflow(s, obj.workflow.id);
   if (!wf) return null;
@@ -457,7 +465,7 @@ function startAssignment(s, user, obj, { assignees, title, kind, due, transition
   return a;
 }
 
-function approverIds(s) {
+export function approverIds(s) {
   const g = s.groups.find((x) => x.id === "g_approvers");
   const ids = g && g.members.length ? g.members : s.users.filter((u) => u.role === "admin").map((u) => u.id);
   return ids.filter((id) => !isPortal(getUser(s, id)));
@@ -490,6 +498,15 @@ export const OPS = {
     }
     const props = cleanProps(s, cls, a.props);
     if (cls.props.includes("p_owner") && !props.p_owner) props.p_owner = user.id;
+    if (cls.controlled) {
+      // The system gives the number and the revision letter.
+      if (portal) deny("You can't add that kind of document here.");
+      const no = nextDocNumber(s, cls.numbering);
+      if (!no) bad("Set up document numbering first (Admin, Numbering).");
+      props.p_docnumber = no;
+      props.p_revision = "A";
+      if (customersOf({ props }).length > 1) bad("A controlled document belongs to one customer. Keep just one.");
+    }
     checkRequired(s, cls, props);
     checkSameCustomer(s, cls, props);
     const files = type.hasFiles ? cleanFiles(a.files) : [];
@@ -519,6 +536,17 @@ export const OPS = {
       portal: portal ? true : !!a.portal,
     };
     s.objects[id] = obj;
+    if (cls.controlled) {
+      obj.revs = [{
+        letter: "A", state: "draft", customerRev: String(a.customerRev || "").trim().slice(0, 40), note: String(a.note || "").trim().slice(0, 2000),
+        basedOn: null, createdAt: iso(now), createdBy: user.id, files: files.map((f) => ({ ...f, at: iso(now), by: user.id })), ecos: [], approvals: [],
+      }];
+      const v = newVersion(s, user, obj, { files, props, title, comment: a.comment || `Created as ${props.p_docnumber} rev A` }, now);
+      v.rev = "A";
+      audit(s, user, "created", obj, `${cls.name} ${props.p_docnumber} rev A${files.length ? ", " + files.map((f) => f.name).join(", ") : ""}`, now);
+      touchRecent(s, user, obj);
+      return { id, number: props.p_docnumber, duplicates: [] };
+    }
     newVersion(s, user, obj, { files, props, title, comment: a.comment || "Created" }, now);
     const wfId = a.workflow === undefined ? cls.workflow : a.workflow;
     if (wfId && getWorkflow(s, wfId)) {
@@ -540,18 +568,26 @@ export const OPS = {
 
   updateMetadata(s, user, a, now) {
     const obj = mustObj(s, a.id);
-    if (!canEdit(s, user, obj)) deny(stateOf(s, obj)?.locked ? `"${obj.title}" is ${stateOf(s, obj).name.toLowerCase()} and locked. Move it back in its workflow to change it.` : "You can't edit this document.");
+    if (!canEdit(s, user, obj)) deny(stateOf(s, obj)?.locked ? (isControlled(s, obj) ? `Rev ${latestRev(obj).letter} is ${stateOf(s, obj).name.toLowerCase()} and locked. Start a new revision to change it.` : `"${obj.title}" is ${stateOf(s, obj).name.toLowerCase()} and locked. Move it back in its workflow to change it.`) : "You can't edit this document.");
     if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} has this checked out.`);
     let cls = getClass(s, obj.classId);
     if (a.classId && a.classId !== obj.classId) {
       const nc = getClass(s, a.classId);
       if (!nc || nc.type !== obj.type) bad("That class doesn't fit this object.");
+      if (!!nc.controlled !== isControlled(s, obj)) bad(isControlled(s, obj) ? "A controlled document keeps its number and revisions. Pick another controlled class." : "Make a new controlled document instead, so it gets a number and revisions.");
       obj.classId = nc.id;
       cls = nc;
     }
     const merged = { ...obj.props, ...(a.props || {}) };
     for (const [k, v] of Object.entries(a.props || {})) if (v === null || v === "") delete merged[k];
     const props = cleanProps(s, cls, merged);
+    if (isControlled(s, obj)) {
+      props.p_docnumber = obj.props.p_docnumber;
+      props.p_revision = obj.props.p_revision;
+      if (customersOf({ props }).length > 1) bad("A controlled document belongs to one customer. Keep just one.");
+      const linked = obj.revs.some((r) => (r.ecos || []).length);
+      if (linked && JSON.stringify(customersOf({ props })) !== JSON.stringify(customersOf(obj))) bad("Its revisions are linked to this customer's ECOs. Unlink them first.");
+    }
     checkRequired(s, cls, props);
     checkSameCustomer(s, cls, props);
     if (getType(s, obj.type)?.sameCustomer && JSON.stringify(customersOf({ props })) !== JSON.stringify(customersOf(obj))) {
@@ -565,7 +601,8 @@ export const OPS = {
       if (JSON.stringify(props[k]) !== JSON.stringify(obj.props[k])) changed.push(getProp(s, k)?.name || k);
     }
     if (!changed.length && !a.classId) return { id: obj.id, unchanged: true };
-    newVersion(s, user, obj, { props, title, comment: a.comment || "Changed " + changed.join(", ") }, now);
+    const nv = newVersion(s, user, obj, { props, title, comment: a.comment || "Changed " + changed.join(", ") }, now);
+    if (isControlled(s, obj)) nv.rev = latestRev(obj).letter;
     audit(s, user, "metadata-changed", obj, changed.join(", "), now);
     touchRecent(s, user, obj);
     return { id: obj.id };
@@ -573,6 +610,7 @@ export const OPS = {
 
   checkOut(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document keeps its files by revision. Use the revision's Files tab.");
     if (!canEdit(s, user, obj)) deny("You can't edit this document in its current state.");
     if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} already has it checked out.`);
     obj.checkedOutBy = user.id;
@@ -594,6 +632,7 @@ export const OPS = {
 
   checkIn(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document keeps its files by revision. Use the revision's Files tab.");
     if (obj.checkedOutBy !== user.id) deny("Check it out first, so nobody else changes it at the same time.");
     if (!canEdit(s, user, obj)) deny("You can't edit this document in its current state.");
     const type = getType(s, obj.type);
@@ -620,6 +659,7 @@ export const OPS = {
 
   addFiles(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document keeps its files by revision. Use the revision's Files tab.");
     if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} has this checked out.`);
     if (!canEdit(s, user, obj)) deny("You can't edit this document in its current state.");
     const nf = cleanFiles(a.files);
@@ -632,6 +672,7 @@ export const OPS = {
 
   rollback(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document keeps its files by revision. Use the revision's Files tab.");
     if (!canEdit(s, user, obj)) deny("You can't edit this document in its current state.");
     if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} has this checked out.`);
     const old = obj.versions.find((x) => x.v === a.v);
@@ -643,6 +684,7 @@ export const OPS = {
 
   setWorkflow(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document is released revision by revision. Use its Release tab.");
     if (!canEdit(s, user, obj) && !isAdmin(user)) deny("You can't change this document's workflow.");
     if (!a.workflow) {
       obj.workflow = null;
@@ -658,6 +700,7 @@ export const OPS = {
 
   transition(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document is released revision by revision. Use its Release tab.");
     if (!canRead(s, user, obj)) deny("You can't see this document.");
     if (!obj.workflow) bad("This document has no workflow.");
     if (obj.checkedOutBy) deny(`${userName(s, obj.checkedOutBy)} has it checked out. Check it in first.`);
@@ -740,6 +783,7 @@ export const OPS = {
     if (!as) bad("That assignment is gone.");
     if (!as.assignees.includes(user.id) && !isAdmin(user)) deny("This isn't assigned to you.");
     if (as.done) return { id: as.id };
+    if (as.rev) bad("Approve or reject this revision on the document's Release tab, so your signature goes with it.");
     if (!as.completedBy.includes(user.id)) as.completedBy.push(user.id);
     as.done = true;
     as.outcome = a.outcome || "done";
@@ -933,6 +977,20 @@ export const OPS = {
       defaultAcl: a.defaultAcl ? normalizeAcl(a.defaultAcl) : null,
       portalUpload: !!a.portalUpload,
     };
+    const old = getClass(s, c.id);
+    const inUse = old && Object.values(s.objects).some((o) => o.classId === c.id);
+    if (old && inUse && !!old.controlled !== !!a.controlled) bad(old.controlled ? "Documents of this class have numbers and revisions, so it stays controlled." : "This class already has documents. Make a new class for controlled documents.");
+    if (a.controlled) {
+      if (c.type !== "document") bad("Only document classes can be controlled.");
+      const scheme = getScheme(s, a.numbering) || (s.numbering || [])[0];
+      if (!scheme) bad("Set up document numbering first.");
+      c.controlled = true;
+      c.numbering = scheme.id;
+      c.workflow = null;
+      c.portalUpload = false;
+      for (const pid of ["p_revision", "p_docnumber"]) if (!c.props.includes(pid)) c.props.unshift(pid);
+      c.required = c.required.filter((pid) => pid !== "p_docnumber" && pid !== "p_revision");
+    }
     const i = s.classes.findIndex((x) => x.id === c.id);
     if (i >= 0) s.classes[i] = c;
     else s.classes.push(c);
@@ -1012,6 +1070,7 @@ export const OPS = {
   // change is kept as a new version and in the history.
   linkEco(s, user, a, now) {
     const obj = mustObj(s, a.id);
+    if (isControlled(s, obj)) bad("This document is released revision by revision. Use its Release tab.");
     if (!canChangeLinks(s, user, obj)) deny("You can't change this.");
     if (obj.checkedOutBy && obj.checkedOutBy !== user.id) deny(`${userName(s, obj.checkedOutBy)} has this checked out.`);
     const pid = ecoPropOf(s, obj);
@@ -1232,7 +1291,7 @@ export function ecoRevisions(s, obj) {
 
 // Drawings, BOMs and other records that name this ECO now.
 export function ecoUsedBy(s, ecoId) {
-  return Object.values(s.objects).filter((o) => !o.deleted && ecosOf(s, o).includes(ecoId));
+  return Object.values(s.objects).filter((o) => !o.deleted && (ecosOf(s, o).includes(ecoId) || (o.revs || []).some((r) => (r.ecos || []).includes(ecoId))));
 }
 
 // Who may add or remove links and sharing on a record, even while it is
@@ -1269,7 +1328,10 @@ function checkSameCustomer(s, cls, props) {
 function shareLinkedEcos(s, user, obj, now) {
   const cs = customersOf(obj);
   if (!obj.portal || cs.length !== 1) return;
-  for (const id of ecosOf(s, obj)) {
+  // A controlled document's ECOs are on its revisions. They are the
+  // customer's own paperwork, so they go with it whatever state each is in.
+  const ids = [...new Set([...ecosOf(s, obj), ...(obj.revs || []).flatMap((r) => r.ecos || [])])];
+  for (const id of ids) {
     const e = s.objects[id];
     if (!e || e.portal || e.deleted) continue;
     const ec = customersOf(e);
@@ -1307,8 +1369,21 @@ function portalState(s, user) {
   const people = new Set([user.id]);
   for (const o of Object.values(s.objects)) {
     if (!canRead(s, user, o)) continue;
+    let revs = undefined;
+    let versions = o.versions;
+    if (o.revs) {
+      // Customers see released revisions only, never drafts or reviews.
+      revs = o.revs.filter((r) => r.state === "released" || r.state === "superseded").map((r) => ({ ...r, approvals: [], rounds: [], note: "" }));
+      if (!revs.length) continue;
+      // Each released revision shows as one version: the one saved when it
+      // was released, not the drafts before it.
+      const at = (r) => o.versions.map((v) => v.rev).lastIndexOf(r.letter);
+      versions = revs.map((r) => o.versions[at(r)]).filter(Boolean);
+      if (!versions.length) continue;
+    }
     objects[o.id] = {
       ...o,
+      ...(revs ? { revs } : {}),
       acl: null,
       comments: [],
       acks: [],
@@ -1316,10 +1391,11 @@ function portalState(s, user) {
       checkedOutBy: o.checkedOutBy ? "someone" : null,
       favoritesBy: (o.favoritesBy || []).filter((x) => x === user.id),
       workflow: o.workflow && { id: o.workflow.id, state: o.workflow.state, history: [] },
-      versions: o.versions.map((v) => ({ ...v, signature: v.signature && { name: v.signature.name, meaning: v.signature.meaning, at: v.signature.at } })),
+      versions: versions.map((v) => ({ ...v, signature: v.signature && { name: v.signature.name, meaning: v.signature.meaning, at: v.signature.at } })),
     };
+    if (revs) objects[o.id].props = { ...o.props, p_revision: revs[revs.length - 1].letter };
     people.add(o.createdBy);
-    for (const v of o.versions) people.add(v.by);
+    for (const v of versions) people.add(v.by);
   }
   const classIds = new Set(Object.values(objects).map((o) => o.classId));
   for (const c of s.classes) if (c.portalUpload) classIds.add(c.id);
@@ -1403,6 +1479,7 @@ export function ensureUser(s, ident) {
 export function canReadBlob(s, user, objectId, sha) {
   const o = s.objects[objectId];
   if (!o || !canRead(s, user, o)) return false;
+  if (o.revs && isPortal(user)) return o.revs.some((r) => (r.state === "released" || r.state === "superseded") && r.files.some((f) => f.sha === sha));
   return o.versions.some((v) => v.files.some((f) => f.sha === sha));
 }
 
@@ -1414,4 +1491,464 @@ export function shareLinkFile(s, tok, now = Date.now()) {
   const ver = link.v ? o.versions.find((x) => x.v === link.v) : currentVersion(o);
   if (!ver) return null;
   return { link, obj: o, version: ver };
+}
+
+// ---------------------------------------------------------------------------
+// Controlled documents: numbered documents with lettered revisions
+//
+// A controlled document gets its number from a numbering scheme an admin sets
+// up (a prefix and how many digits, say DOC-00012). Its content lives in
+// revisions, A, B, C and so on. Each revision keeps its own attachments, the
+// customer's revision for it, the customer ECOs behind it, and its own
+// release: someone submits it with the approvers it needs (the Approvers
+// group plus anyone added for this one), and it is released once every one
+// of them has approved and signed. Releasing a revision supersedes the one
+// released before it. A released revision is locked; to change the document,
+// start the next revision.
+//
+// The record's versions still keep every change, as for any document: each
+// change to the working revision saves a version holding that revision's
+// files, so search, history and share links work the same way.
+// ---------------------------------------------------------------------------
+
+export const REV_STATES = {
+  draft: { id: "draft", name: "Draft", color: "#8A96A8" },
+  review: { id: "review", name: "In review", color: "#F0A93B", locked: true },
+  released: { id: "released", name: "Released", color: "#2BC4B0", locked: true },
+  superseded: { id: "superseded", name: "Superseded", color: "#5B6577", locked: true, final: true },
+};
+
+// Letters skip I, O, Q, S, X and Z, which read like numbers or each other.
+const REV_LETTERS = "ABCDEFGHJKLMNPRTUVWY";
+export function nextLetter(l) {
+  if (!l) return "A";
+  const d = [...l].map((c) => REV_LETTERS.indexOf(c));
+  if (d.some((x) => x < 0)) return l + "A";
+  let i = d.length - 1;
+  while (i >= 0 && d[i] === REV_LETTERS.length - 1) { d[i] = 0; i--; }
+  if (i < 0) d.unshift(0);
+  else d[i]++;
+  return d.map((x) => REV_LETTERS[x]).join("");
+}
+
+export const isControlled = (s, obj) => !!(obj && Array.isArray(obj.revs) && obj.revs.length);
+export const latestRev = (obj) => (obj && obj.revs && obj.revs.length ? obj.revs[obj.revs.length - 1] : null);
+export const revOf = (obj, letter) => (obj && obj.revs ? obj.revs.find((r) => r.letter === letter) || null : null);
+export function releasedRev(obj) {
+  const list = (obj && obj.revs) || [];
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].state === "released") return list[i];
+  return null;
+}
+export const controlledClass = (s, classId) => { const c = getClass(s, classId); return !!(c && c.controlled); };
+export const getScheme = (s, id) => (s.numbering || []).find((n) => n.id === id) || null;
+
+// The next free number in a scheme: one past the highest number already
+// used with its prefix, and never below the scheme's starting number.
+export function nextDocNumber(s, schemeId) {
+  const n = getScheme(s, schemeId) || (s.numbering || [])[0];
+  if (!n) return null;
+  const esc = n.prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("^" + esc + "(\\d+)$");
+  let max = Number(n.start || 1) - 1;
+  for (const o of Object.values(s.objects)) {
+    const m = re.exec(String((o.props && o.props.p_docnumber) || ""));
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return n.prefix + String(max + 1).padStart(Number(n.digits) || 1, "0");
+}
+
+// The contract record this document was made under, when the vault has one:
+// a record with the same contract number and the same customer.
+export function contractFor(s, obj) {
+  const no = String((obj.props && obj.props.p_contractno) || "").trim().toLowerCase();
+  if (!no) return null;
+  const cs = customersOf(obj).join();
+  return Object.values(s.objects).find((o) => o.id !== obj.id && !o.deleted && !o.revs && String(o.props.p_contractno || "").trim().toLowerCase() === no && (!cs || !customersOf(o).length || customersOf(o).join() === cs)) || null;
+}
+
+// Every revision link: what one revision is tied to, for its Ontology tab.
+// nodes: { id, kind, label, sub, ref }  edges: { from, to, label }
+export function ontology(s, obj, letter) {
+  const rev = revOf(obj, letter) || latestRev(obj);
+  if (!rev) return { nodes: [], edges: [] };
+  const nodes = [];
+  const edges = [];
+  const me = "rev:" + rev.letter;
+  const num = obj.props.p_docnumber || obj.title;
+  nodes.push({ id: me, kind: "rev", label: `${num} rev ${rev.letter}`, sub: REV_STATES[rev.state].name + (rev.customerRev ? ` · customer rev ${rev.customerRev}` : ""), ref: { rev: rev.letter }, center: true });
+  const i = obj.revs.indexOf(rev);
+  if (i > 0) {
+    const p = obj.revs[i - 1];
+    nodes.push({ id: "rev:" + p.letter, kind: "rev", label: `Rev ${p.letter}`, sub: REV_STATES[p.state].name, ref: { rev: p.letter } });
+    edges.push({ from: me, to: "rev:" + p.letter, label: "revises" });
+    if (i > 1) nodes.push({ id: "older", kind: "more", label: `${i - 1} older revision${i - 1 === 1 ? "" : "s"}`, sub: obj.revs.slice(0, i - 1).map((r) => r.letter).join(", ") }), edges.push({ from: "rev:" + p.letter, to: "older", label: "revises" });
+  }
+  if (i < obj.revs.length - 1) {
+    const n = obj.revs[i + 1];
+    nodes.push({ id: "rev:" + n.letter, kind: "rev", label: `Rev ${n.letter}`, sub: REV_STATES[n.state].name, ref: { rev: n.letter } });
+    edges.push({ from: "rev:" + n.letter, to: me, label: "revises" });
+  }
+  for (const eid of rev.ecos || []) {
+    const e = s.objects[eid];
+    if (!e) continue;
+    const ef = currentVersion(e) ? currentVersion(e).files.length : 0;
+    nodes.push({ id: "eco:" + eid, kind: "eco", label: e.props.p_econumber || e.title, sub: (e.props.p_ecodate ? e.props.p_ecodate + " · " : "") + `${ef} file${ef === 1 ? "" : "s"}`, ref: { object: eid } });
+    edges.push({ from: me, to: "eco:" + eid, label: "implements" });
+  }
+  (rev.files || []).forEach((f, k) => {
+    const id = "file:" + k;
+    nodes.push({ id, kind: "file", label: f.name, sub: f.from ? `carried from rev ${f.from}` : "added in this revision", ref: { file: f.sha } });
+    edges.push({ from: me, to: id, label: "has file" });
+    if (f.ecoId && nodes.some((x) => x.id === "eco:" + f.ecoId)) edges.push({ from: id, to: "eco:" + f.ecoId, label: "for" });
+  });
+  const c = contractFor(s, obj);
+  if (c || obj.props.p_contractno) {
+    nodes.push({ id: "contract", kind: "contract", label: `Contract ${obj.props.p_contractno || ""}`.trim(), sub: c ? c.title : "No contract record in the vault", ref: c ? { object: c.id } : null });
+    edges.push({ from: me, to: "contract", label: "under" });
+  }
+  for (const cid of customersOf(obj)) {
+    const cu = s.objects[cid];
+    if (!cu) continue;
+    nodes.push({ id: "cust:" + cid, kind: "customer", label: cu.title, sub: "Customer", ref: { object: cid } });
+    edges.push({ from: c || obj.props.p_contractno ? "contract" : me, to: "cust:" + cid, label: c || obj.props.p_contractno ? "with" : "for" });
+  }
+  return { nodes, edges };
+}
+
+// Version files hold only what every file has; a revision's files also say
+// which ECO they belong to and which revision they came from.
+const plainFile = (f) => ({ name: f.name, size: f.size, mime: f.mime, sha: f.sha, text: f.text || "" });
+
+function snap(s, user, obj, comment, now, signature) {
+  const rev = latestRev(obj);
+  obj.props.p_revision = rev.letter;
+  const v = newVersion(s, user, obj, { files: rev.files.map(plainFile), comment, signature }, now);
+  v.rev = rev.letter;
+  return v;
+}
+
+function mustRev(obj, letter) {
+  const r = letter ? revOf(obj, letter) : latestRev(obj);
+  if (!r) bad("That revision doesn't exist.");
+  return r;
+}
+
+function mustControlled(s, id) {
+  const obj = mustObj(s, id);
+  if (!isControlled(s, obj)) bad("This document doesn't have revisions.");
+  if (obj.deleted) bad("This document is deleted.");
+  return obj;
+}
+
+// Changes to a revision's content: only while it's a draft, by anyone who
+// may edit the document.
+function mustDraft(s, user, obj, letter) {
+  const rev = mustRev(obj, letter);
+  if (rev.state !== "draft") bad(`Revision ${rev.letter} is ${REV_STATES[rev.state].name.toLowerCase()} and locked. Start a new revision to change it.`);
+  if (!canEdit(s, user, obj)) deny("You can't change this document.");
+  return rev;
+}
+
+function revFiles(files, user, now, ecoId) {
+  return cleanFiles(files).map((f) => ({ ...f, at: iso(now), by: user.id, ...(ecoId ? { ecoId } : {}) }));
+}
+
+function closeRevTasks(s, obj, letter, outcome, by, now) {
+  for (const as of s.assignments) {
+    if (as.objectId === obj.id && as.rev === letter && !as.done) {
+      as.done = true;
+      as.outcome = outcome;
+      as.completedBy = by ? [by] : [];
+      as.completedAt = iso(now);
+    }
+  }
+}
+
+function askApprover(s, user, obj, rev, id, now) {
+  startAssignment(s, user, obj, { assignees: [id], title: `Release ${obj.props.p_docnumber || obj.title} rev ${rev.letter}`, kind: "approve" }, now);
+  s.assignments[s.assignments.length - 1].rev = rev.letter;
+}
+
+function checkEcoFor(s, user, obj, ecoId) {
+  const eco = mustObj(s, ecoId);
+  if (eco.type !== "eco" || eco.deleted || !canRead(s, user, eco)) bad("Pick a customer ECO.");
+  const mine = customersOf(obj);
+  const theirs = customersOf(eco);
+  if (mine.length !== 1 || theirs.length !== 1 || mine[0] !== theirs[0]) bad(`${eco.title} belongs to a different customer than this document.`);
+  return eco;
+}
+
+Object.assign(OPS, {
+  // Add files to a draft revision, optionally as part of one of its ECOs.
+  addRevFiles(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    if (a.eco && !(rev.ecos || []).includes(a.eco)) bad("Link that ECO to this revision first.");
+    const nf = revFiles(a.files, user, now, a.eco || null);
+    if (!nf.length) bad("Add at least one file.");
+    rev.files.push(...nf);
+    snap(s, user, obj, `Added ${nf.map((f) => f.name).join(", ")} to rev ${rev.letter}`, now);
+    audit(s, user, "files-added", obj, `Rev ${rev.letter}: ${nf.map((f) => f.name).join(", ")}`, now);
+    touchRecent(s, user, obj);
+    return { id: obj.id };
+  },
+
+  removeRevFile(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    const i = rev.files.findIndex((f) => f.sha === a.sha);
+    if (i < 0) bad("That file isn't on this revision.");
+    const [f] = rev.files.splice(i, 1);
+    snap(s, user, obj, `Removed ${f.name} from rev ${rev.letter}`, now);
+    audit(s, user, "file-removed", obj, `Rev ${rev.letter}: ${f.name}`, now);
+    return { id: obj.id };
+  },
+
+  // Say which ECO a file of this revision belongs to, or none.
+  relateRevFile(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    const f = rev.files.find((x) => x.sha === a.sha);
+    if (!f) bad("That file isn't on this revision.");
+    if (a.eco && !(rev.ecos || []).includes(a.eco)) bad("Link that ECO to this revision first.");
+    if ((f.ecoId || null) === (a.eco || null)) return { id: obj.id };
+    if (a.eco) f.ecoId = a.eco;
+    else delete f.ecoId;
+    const e = a.eco && s.objects[a.eco];
+    snap(s, user, obj, e ? `${f.name} now belongs to ${e.props.p_econumber || e.title}` : `${f.name} no longer belongs to an ECO`, now);
+    audit(s, user, "file-related", obj, `Rev ${rev.letter}: ${f.name}${e ? " → " + (e.props.p_econumber || e.title) : ""}`, now);
+    return { id: obj.id };
+  },
+
+  setRevInfo(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    const cr = a.customerRev !== undefined ? String(a.customerRev || "").trim().slice(0, 40) : rev.customerRev || "";
+    const note = a.note !== undefined ? String(a.note || "").trim().slice(0, 2000) : rev.note || "";
+    if (cr === (rev.customerRev || "") && note === (rev.note || "")) return { id: obj.id, unchanged: true };
+    rev.customerRev = cr;
+    rev.note = note;
+    snap(s, user, obj, `Rev ${rev.letter} details changed`, now);
+    audit(s, user, "metadata-changed", obj, `Rev ${rev.letter}: customer revision ${cr || "none"}`, now);
+    return { id: obj.id };
+  },
+
+  // Tie a customer ECO to a draft revision, or untie it.
+  linkRevEco(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    const eco = checkEcoFor(s, user, obj, a.eco);
+    rev.ecos = rev.ecos || [];
+    const on = a.on !== false;
+    if (on === rev.ecos.includes(eco.id)) return { id: obj.id };
+    if (on) rev.ecos.push(eco.id);
+    else {
+      rev.ecos = rev.ecos.filter((x) => x !== eco.id);
+      for (const f of rev.files) if (f.ecoId === eco.id) delete f.ecoId;
+    }
+    if (on && obj.portal && !eco.portal) { eco.portal = true; audit(s, user, "shared-in-portal", eco, `With ${obj.title}`, now); }
+    snap(s, user, obj, `${on ? "Linked" : "Unlinked"} ${eco.props.p_econumber || eco.title} ${on ? "to" : "from"} rev ${rev.letter}`, now);
+    audit(s, user, on ? "eco-linked" : "eco-unlinked", obj, `Rev ${rev.letter}: ${eco.title}`, now);
+    return { id: obj.id };
+  },
+
+  // Send a draft revision for release, to the approvers group and anyone
+  // else picked for this revision.
+  submitRev(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustDraft(s, user, obj, a.rev);
+    if (rev !== latestRev(obj)) bad("Only the newest revision can be released.");
+    if (obj.checkedOutBy) deny(`${userName(s, obj.checkedOutBy)} has it checked out.`);
+    if (!rev.files.length) bad("Add at least one file to this revision first.");
+    const staff = (id) => { const u = getUser(s, id); return u && !isPortal(u); };
+    const solo = s.users.filter((u) => !isPortal(u)).length === 1;
+    const group = a.group === false ? [] : approverIds(s);
+    const adhoc = [...new Set((a.approvers || []).filter(staff))];
+    const list = [...new Set([...group, ...adhoc])].filter((id) => staff(id) && (id !== user.id || solo));
+    if (!list.length) bad("Pick at least one approver other than yourself.");
+    rev.state = "review";
+    rev.submittedAt = iso(now);
+    rev.submittedBy = user.id;
+    rev.approvals = list.map((id) => ({ user: id, adhoc: !group.includes(id), decision: null }));
+    snap(s, user, obj, `Rev ${rev.letter} sent for release${a.comment ? ": " + String(a.comment).slice(0, 500) : ""}`, now);
+    for (const id of list) askApprover(s, user, obj, rev, id, now);
+    audit(s, user, "state-changed", obj, `Rev ${rev.letter} → In review (${list.map((id) => userName(s, id)).join(", ")})`, now);
+    touchRecent(s, user, obj);
+    return { id: obj.id, approvers: list };
+  },
+
+  // Add one more approver to a revision that's in review.
+  addRevApprover(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustRev(obj, a.rev);
+    if (rev.state !== "review") bad("This revision isn't in review.");
+    if (!isAdmin(user) && rev.submittedBy !== user.id && obj.props.p_owner !== user.id) deny("Only whoever sent it, its owner or an admin can add approvers.");
+    const u = getUser(s, a.user);
+    if (!u || isPortal(u)) bad("Pick someone from your company.");
+    if (rev.approvals.some((x) => x.user === u.id)) return { id: obj.id };
+    rev.approvals.push({ user: u.id, adhoc: true, decision: null });
+    askApprover(s, user, obj, rev, u.id, now);
+    audit(s, user, "approver-added", obj, `Rev ${rev.letter}: ${u.name}`, now);
+    return { id: obj.id };
+  },
+
+  // An approver approves (and signs) or rejects a revision in review. Once
+  // every approver has approved, the revision is released and the one
+  // released before it is superseded. One rejection sends it back to draft.
+  decideRev(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustRev(obj, a.rev);
+    if (rev.state !== "review") bad("This revision isn't waiting for approval.");
+    const mine = rev.approvals.find((x) => x.user === user.id && !x.decision);
+    if (!mine) deny("You aren't one of the approvers still to decide on this revision.");
+    const comment = String(a.comment || "").trim().slice(0, 1000);
+    if (a.decision === "reject") {
+      if (!comment) bad("Add a comment that says why.");
+      mine.decision = "rejected";
+      mine.at = iso(now);
+      mine.comment = comment;
+      (rev.rounds = rev.rounds || []).push({ submittedAt: rev.submittedAt, submittedBy: rev.submittedBy, approvals: rev.approvals, outcome: "rejected" });
+      rev.state = "draft";
+      rev.approvals = [];
+      closeRevTasks(s, obj, rev.letter, "rejected", user.id, now);
+      snap(s, user, obj, `Rev ${rev.letter} sent back: ${comment}`, now);
+      audit(s, user, "state-changed", obj, `Rev ${rev.letter} rejected → Draft: ${comment}`, now);
+      for (const to of new Set([rev.submittedBy || obj.createdBy, obj.props.p_owner].filter(Boolean))) notify(s, to, `${userName(s, user.id)} sent ${obj.props.p_docnumber || obj.title} rev ${rev.letter} back: ${comment}`, obj, now, user.id);
+      return { id: obj.id, state: "draft" };
+    }
+    if (a.decision !== "approve") bad("Approve or reject.");
+    const typed = String(a.signatureName || "").trim().toLowerCase();
+    const me = getUser(s, user.id);
+    if (!typed || !me || typed !== me.name.trim().toLowerCase()) bad(`Type your full name exactly (${me ? me.name : user.id}) to sign.`);
+    const signature = { by: user.id, name: me.name, meaning: `Approved rev ${rev.letter} for release`, reason: comment, at: iso(now) };
+    mine.decision = "approved";
+    mine.at = signature.at;
+    mine.comment = comment;
+    mine.signature = signature;
+    for (const as of s.assignments) if (as.objectId === obj.id && as.rev === rev.letter && !as.done && as.assignees.includes(user.id)) { as.done = true; as.outcome = "approved"; as.completedBy = [user.id]; as.completedAt = iso(now); }
+    const waiting = rev.approvals.filter((x) => !x.decision).length;
+    if (waiting) {
+      snap(s, user, obj, `${me.name} approved rev ${rev.letter}`, now, signature);
+      audit(s, user, "signed", obj, `Rev ${rev.letter} approved (signed: ${signature.meaning}); ${waiting} still to approve`, now);
+      return { id: obj.id, state: "review", waiting };
+    }
+    const before = releasedRev(obj);
+    if (before && before !== rev) { before.state = "superseded"; before.supersededAt = iso(now); before.supersededBy = rev.letter; }
+    rev.state = "released";
+    rev.releasedAt = iso(now);
+    closeRevTasks(s, obj, rev.letter, "approved", null, now);
+    snap(s, user, obj, `Rev ${rev.letter} released${before && before !== rev ? `, rev ${before.letter} superseded` : ""}`, now, signature);
+    audit(s, user, "released", obj, `Rev ${rev.letter} released after ${rev.approvals.length} approval${rev.approvals.length === 1 ? "" : "s"}${before && before !== rev ? `; rev ${before.letter} superseded` : ""}`, now);
+    for (const to of new Set([rev.submittedBy, obj.props.p_owner].filter(Boolean))) notify(s, to, `${obj.props.p_docnumber || obj.title} rev ${rev.letter} is released`, obj, now, user.id);
+    return { id: obj.id, state: "released" };
+  },
+
+  // Pull a revision back out of review, to change it before release.
+  withdrawRev(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const rev = mustRev(obj, a.rev);
+    if (rev.state !== "review") bad("This revision isn't in review.");
+    if (!isAdmin(user) && rev.submittedBy !== user.id) deny("Only whoever sent it, or an admin, can take it back.");
+    (rev.rounds = rev.rounds || []).push({ submittedAt: rev.submittedAt, submittedBy: rev.submittedBy, approvals: rev.approvals, outcome: "withdrawn" });
+    rev.state = "draft";
+    rev.approvals = [];
+    closeRevTasks(s, obj, rev.letter, "closed", user.id, now);
+    snap(s, user, obj, `Rev ${rev.letter} taken back to draft`, now);
+    audit(s, user, "state-changed", obj, `Rev ${rev.letter} → Draft (taken back)`, now);
+    return { id: obj.id };
+  },
+
+  // Start the next revision from the released one. Its files come along, so
+  // the change starts from what was released; remove or replace them as needed.
+  reviseDoc(s, user, a, now) {
+    const obj = mustControlled(s, a.id);
+    const last = latestRev(obj);
+    if (last.state !== "released") bad(last.state === "draft" ? `Revision ${last.letter} is still a draft. Change that one.` : `Revision ${last.letter} is in review. Wait for its release.`);
+    const acl = effectiveAcl(s, obj);
+    const may = isAdmin(user) || obj.createdBy === user.id || (acl.edit || []).some((p) => principalMatches(s, user, p));
+    if (!may) deny("You can't revise this document.");
+    const rev = {
+      letter: nextLetter(last.letter),
+      state: "draft",
+      customerRev: String(a.customerRev || "").trim().slice(0, 40),
+      note: String(a.reason || "").trim().slice(0, 2000),
+      basedOn: last.letter,
+      createdAt: iso(now),
+      createdBy: user.id,
+      files: a.carry === false ? [] : last.files.map((f) => { const { ecoId, ...rest } = f; return { ...rest, from: f.from || last.letter }; }),
+      ecos: [],
+      approvals: [],
+    };
+    for (const eid of [].concat(a.ecos || [])) {
+      checkEcoFor(s, user, obj, eid);
+      if (!rev.ecos.includes(eid)) rev.ecos.push(eid);
+    }
+    obj.revs.push(rev);
+    snap(s, user, obj, `Started rev ${rev.letter}${rev.note ? ": " + rev.note : ""}`, now);
+    audit(s, user, "revised", obj, `Rev ${rev.letter} started from rev ${last.letter}${rev.note ? ": " + rev.note : ""}`, now);
+    touchRecent(s, user, obj);
+    return { id: obj.id, rev: rev.letter };
+  },
+
+  // Admin: numbering schemes for controlled documents.
+  saveNumbering(s, user, a, now) {
+    if (!isAdmin(user)) deny("Only an admin can change document numbering.");
+    const name = String(a.name || "").trim().slice(0, 60);
+    const prefix = String(a.prefix || "").replace(/\s+/g, "").slice(0, 20);
+    if (!name) bad("Give the numbering a name.");
+    if (!prefix) bad("Give it a prefix, like DWG-.");
+    if (/\d$/.test(prefix)) bad("End the prefix with a letter or a dash, so the number stands apart.");
+    const digits = Math.max(1, Math.min(10, Number(a.digits) || 5));
+    const start = Math.max(1, Math.min(999999999, Number(a.start) || 1));
+    s.numbering = s.numbering || [];
+    const clash = s.numbering.find((n) => n.prefix.toLowerCase() === prefix.toLowerCase() && n.id !== a.id);
+    if (clash) bad(`${clash.name} already uses ${prefix}.`);
+    const n = { id: a.id || uid("ns"), name, prefix, digits, start };
+    const i = s.numbering.findIndex((x) => x.id === n.id);
+    if (i >= 0) s.numbering[i] = n;
+    else s.numbering.push(n);
+    audit(s, user, "structure-changed", null, `Numbering ${name}: ${prefix}${"0".repeat(digits - 1)}1`, now);
+    return { id: n.id, next: nextDocNumber(s, n.id) };
+  },
+});
+
+// What every vault has for controlled documents. Adds only what's missing,
+// so running it on every load changes nothing the second time.
+export function upgradeVault(s) {
+  let changed = false;
+  const addProp = (p) => { if (!getProp(s, p.id)) { s.props.push(p); changed = true; } };
+  s.numbering = s.numbering || [];
+  if (!s.numbering.length) { s.numbering.push({ id: "ns_doc", name: "Documents", prefix: "DOC-", digits: 5, start: 1 }); changed = true; }
+  // Customer ECOs, which revisions link to.
+  if (!templateAdded(s, "customer_ecos")) {
+    const t = TEMPLATES.customer_ecos;
+    for (const x of t.objectTypes) if (!getType(s, x.id)) s.objectTypes.push(clone(x));
+    for (const x of t.props) addProp(clone(x));
+    for (const x of t.classes) if (!getClass(s, x.id)) s.classes.push({ defaultAcl: null, ...clone(x) });
+    for (const x of t.views) if (!s.views.some((v) => v.id === x.id)) s.views.push({ builtin: false, shared: true, owner: null, ...clone(x) });
+    s.settings.templates = [...new Set([...(s.settings.templates || []), "customer_ecos"])];
+    extendTemplateClasses(s);
+    changed = true;
+  }
+  addProp({ id: "p_contractno", name: "Contract number", type: "text" });
+  addProp({ id: "p_docnumber", name: "Document number", type: "text" });
+  addProp({ id: "p_revision", name: "Revision", type: "text" });
+  const contract = getClass(s, "c_contract");
+  if (contract && !contract.props.includes("p_contractno")) { contract.props.splice(0, 0, "p_contractno"); changed = true; }
+  if (contract && !contract.props.includes("p_customer")) { contract.props.splice(1, 0, "p_customer"); changed = true; }
+  if (!getClass(s, "c_controlled")) {
+    s.classes.push({
+      id: "c_controlled", type: "document", name: "Controlled document",
+      props: ["p_docnumber", "p_revision", "p_customer", "p_contractno", "p_owner"], required: ["p_customer", "p_contractno"],
+      workflow: null, controlled: true, numbering: s.numbering[0].id,
+      retention: { basis: "created", years: 10, action: "review" },
+      keywords: "drawing specification spec part revision rev customer contract tolerance dimension material finish", defaultAcl: null,
+    });
+    changed = true;
+  }
+  if (!s.views.some((v) => v.id === "v_controlled")) {
+    s.views.push({ id: "v_controlled", name: "Controlled documents by customer", builtin: true, filter: { type: "document", controlled: true }, groupBy: ["p_customer", "p_contractno"] });
+    changed = true;
+  }
+  return changed;
 }

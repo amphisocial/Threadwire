@@ -3,7 +3,7 @@
 // build from metadata instead of real folders.
 
 import { tokenize, normalize, snippet } from "./text.js";
-import { getClass, getProp, getWorkflow, currentVersion, displayValue, stateOf, userName, retentionDue } from "./vault.js";
+import { getClass, getProp, getWorkflow, currentVersion, displayValue, stateOf, userName, retentionDue, REV_STATES } from "./vault.js";
 
 const indexCache = new WeakMap();
 
@@ -81,6 +81,8 @@ export function matchesFilter(s, user, o, f = {}, now = Date.now()) {
   if (Array.isArray(f.classes) && f.classes.length && !f.classes.includes(o.classId)) return false;
   if (f.workflow && (!o.workflow || o.workflow.id !== f.workflow)) return false;
   if (f.state && (!o.workflow || o.workflow.state !== f.state)) return false;
+  if (f.controlled && !(o.revs && o.revs.length)) return false;
+  if (f.revState && !(o.revs && o.revs.length && o.revs[o.revs.length - 1].state === f.revState)) return false;
   if (f.checkedOutByMe && o.checkedOutBy !== user.id) return false;
   if (f.checkedOut && !o.checkedOutBy) return false;
   if (f.favorites && !(o.favoritesBy || []).includes(user.id)) return false;
@@ -241,6 +243,7 @@ export function groupLabel(s, key, k) {
   if (key === "workflow") return getWorkflow(s, k)?.name || "No workflow";
   if (key === "state") {
     for (const wf of s.workflows) { const st = wf.states.find((x) => x.id === k); if (st) return st.name; }
+    if (REV_STATES[k]) return REV_STATES[k].name;
     return "No state";
   }
   if (k === "_none") return "None";

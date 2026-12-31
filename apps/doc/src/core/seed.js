@@ -2,7 +2,7 @@
 // customers, two suppliers, three projects and the documents such a shop
 // actually keeps. Every name here is made up.
 
-import { applyOp, emptyVault } from "./vault.js";
+import { applyOp, newVault } from "./vault.js";
 
 export const DEMO_USERS = [
   { id: "alex@yourshop.example", name: "Alex Morgan", role: "admin", title: "Owner" },
@@ -14,7 +14,7 @@ export const DEMO_USERS = [
 const day = 86400000;
 
 export async function buildDemoVault({ putBlob, now = Date.now() }) {
-  const s = emptyVault("Ridge & Rivet Fabrication");
+  const s = newVault("Ridge & Rivet Fabrication");
   s.users = DEMO_USERS.map(({ id, name, role }) => ({ id, name, role }));
   s.groups.find((g) => g.id === "g_approvers").members = ["alex@yourshop.example", "sam@yourshop.example"];
   s.groups.find((g) => g.id === "g_hr").members = ["chris@yourshop.example"];
@@ -66,7 +66,7 @@ This Agreement expires on ${long(58)}. It renews automatically for one year unle
 ## 6. Termination
 Either party may terminate for material breach not cured within 30 days of written notice.
 
-Confidential. Signed by Alex Morgan for Supplier and by the Purchasing Director for Customer.`)], { p_customer: [harbor], p_owner: alex.id, p_effective: d(-300), p_expiry: d(58), p_amount: 186000, p_conf: "Confidential" });
+Confidential. Signed by Alex Morgan for Supplier and by the Purchasing Director for Customer.`)], { p_contractno: "HM-MSA-0412", p_customer: [harbor], p_owner: alex.id, p_effective: d(-300), p_expiry: d(58), p_amount: 186000, p_conf: "Confidential" });
   move(alex, msa, "t_c_review");
   move(sam, msa, "t_c_ok", { signatureName: sam.name, comment: "Terms match our standard." });
   move(alex, msa, "t_c_signed", { signatureName: alex.name, comment: "Countersigned copy received." });
@@ -262,7 +262,6 @@ Prepared by {{Owner}}.`)], { p_customer: [north], p_owner: priya.id }, { isTempl
   // 15. A part built to the customer's drawing and BOM: two customer
   // revisions, the one released for build now, and what shipped at each.
   op(alex, "addTemplate", { template: "customer_revisions" });
-  op(alex, "addTemplate", { template: "customer_ecos" });
   // The customer runs its own engineering changes and sends the ECO with each
   // new drawing revision. These are kept as Customer ECO records with the
   // customer's own paperwork, and linked to the revisions they changed.
@@ -290,6 +289,28 @@ ${rev === "C" ? "5,EPDM-PAD-2,EPDM isolation pad,1\n" : ""}`;
     move(sam, id, "t_cr_release", { signatureName: sam.name });
   }
   await doc(priya, "c_shipment", "Harbor PO 7920 - 80 x HM-PB-2", [file("PO-7920 certificate of conformance.md", "# Certificate of conformance\n\n80 pcs HM-PB-2 rev C, lot 24-388.")], { p_customer: [harbor], p_product: pb2, p_revbuilt: "C", p_qty: 80, p_shipdate: d(-6), p_order: "PO-7920", p_lot: "24-388" }, { type: "shipment" });
+
+  // 16. A controlled document: numbered by the system, released revision by
+  // revision. Rev A went through release; the customer then sent an ECO, and
+  // rev B, built for it, is waiting on the last approval.
+  const ctl = (await doc(priya, "c_controlled", "Deck cleat DC-7 drawing", [
+    file("DC-7 drawing rev 1.md", "# DC-7 deck cleat, customer rev 1\n\nMaterial 316 stainless. Two 1/4-20 mounting holes, 3.0 in centers. Electropolish."),
+    file("DC-7 material spec.md", "# DC-7 material and finish\n\n316 stainless bar per ASTM A276. Electropolish per ASTM B912. Passivate per A967."),
+  ], { p_customer: [harbor], p_contractno: "HM-MSA-0412", p_owner: priya.id }, { customerRev: "1", note: "First release to Harbor Marine's drawing." }));
+  op(priya, "submitRev", { id: ctl, comment: "Checked against Harbor's drawing" });
+  op(sam, "decideRev", { id: ctl, decision: "approve", signatureName: sam.name, comment: "Dimensions and material checked" });
+  op(alex, "decideRev", { id: ctl, decision: "approve", signatureName: alex.name });
+  const ecoCl = await eco("ECO-2405", "Wider hole spacing on DC-7", -12, "# Harbor Marine engineering change order ECO-2405\n\nAffected part: DC-7 deck cleat\nCustomer revision: 1 to 2\nReason for change: matches the new deck rail spacing.\nChange: mounting holes from 3.0 in to 3.5 in centers; add a load check.\nEffectivity: next order after release.");
+  op(priya, "reviseDoc", { id: ctl, reason: "Harbor Marine ECO-2405: wider hole spacing", customerRev: "2", ecos: [ecoCl] });
+  const oldDwg = s.objects[ctl].revs[1].files.find((f) => f.name.startsWith("DC-7 drawing"));
+  op(priya, "removeRevFile", { id: ctl, rev: "B", sha: oldDwg.sha });
+  op(priya, "addRevFiles", { id: ctl, rev: "B", eco: ecoCl, files: await Promise.all([
+    file("DC-7 drawing rev 2.md", "# DC-7 deck cleat, customer rev 2\n\nMaterial 316 stainless. Two 1/4-20 mounting holes, 3.5 in centers. Electropolish."),
+    file("DC-7 load check.md", "# DC-7 load check for 3.5 in hole spacing\n\nWorking load 1,200 lbf. Safety factor 4.1 at the new spacing. Passes."),
+  ]) });
+  op(priya, "submitRev", { id: ctl, approvers: [chris.id], comment: "Rev B for ECO-2405" });
+  op(sam, "decideRev", { id: ctl, decision: "approve", signatureName: sam.name, comment: "Load check reviewed" });
+  op(chris, "decideRev", { id: ctl, decision: "approve", signatureName: chris.name, comment: "Packaging note unchanged" });
 
   // Recent activity for the owner.
   op(alex, "comment", { id: msa, text: "@Priya renewal notice is due 60 days before expiry. Can you check pricing with Harbor first?" });

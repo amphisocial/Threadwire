@@ -98,6 +98,12 @@ const T = {
   doc_share_links: { cols: ["token", "position", "object_id", "v", "created_by", "created_at", "expires_at", "revoked", "downloads", "extra"], pk: ["token"], jsonb: ["extra"], mode: "sync" },
   doc_recent: { cols: ["user_key", "position", "user_position", "object_id"], pk: ["user_key", "position"], mode: "sync" },
   doc_audit: { cols: ["id", "at", "by_user", "action", "object_id", "title", "detail", "extra"], pk: ["id"], jsonb: ["extra"], mode: "append" },
+  // Controlled documents (migration 028).
+  doc_number_schemes: { cols: ["id", "position", "name", "prefix", "digits", "start_at", "extra"], pk: ["id"], jsonb: ["extra"], mode: "sync" },
+  doc_revisions: { cols: ["object_id", "letter", "position", "state", "customer_rev", "note", "based_on", "created_at", "created_by", "submitted_at", "submitted_by", "released_at", "superseded_at", "superseded_by", "extra"], pk: ["object_id", "letter"], jsonb: ["extra"], mode: "sync" },
+  doc_revision_files: { cols: ["object_id", "letter", "position", "sha256", "name", "mime", "size_bytes", "text_override", "eco_id", "carried_from", "added_at", "added_by", "extra"], pk: ["object_id", "letter", "position"], jsonb: ["extra"], mode: "sync" },
+  doc_revision_ecos: { cols: ["object_id", "letter", "position", "eco_id"], pk: ["object_id", "letter", "position"], mode: "sync" },
+  doc_revision_approvals: { cols: ["object_id", "letter", "position", "user_key", "adhoc", "decision", "decided_at", "comment", "signature_name", "signature_meaning", "signed_at", "extra"], pk: ["object_id", "letter", "position"], jsonb: ["extra"], mode: "sync" },
 };
 const TABLES = Object.keys(T);
 const AUDIT_IN_MEMORY = 20000;
@@ -105,7 +111,11 @@ const AUDIT_IN_MEMORY = 20000;
 // --- state -> rows ----------------------------------------------------------
 const K = (...xs) => new Set(xs);
 const KNOWN = {
-  vault: K("format", "rev", "name", "createdAt", "users", "groups", "objectTypes", "props", "workflows", "classes", "views", "objects", "assignments", "audit", "notifications", "shareLinks", "recent", "settings"),
+  vault: K("format", "rev", "name", "createdAt", "users", "groups", "objectTypes", "props", "workflows", "classes", "views", "objects", "assignments", "audit", "notifications", "shareLinks", "recent", "settings", "numbering"),
+  scheme: K("id", "name", "prefix", "digits", "start"),
+  rev: K("letter", "state", "customerRev", "note", "basedOn", "createdAt", "createdBy", "submittedAt", "submittedBy", "releasedAt", "supersededAt", "supersededBy", "files", "ecos", "approvals"),
+  revFile: K("name", "size", "mime", "sha", "text", "ecoId", "from", "at", "by"),
+  approval: K("user", "adhoc", "decision", "at", "comment", "signature"),
   user: K("id", "name", "role"),
   group: K("id", "name", "members"),
   type: K("id", "name", "plural", "icon", "hasFiles"),
@@ -116,7 +126,7 @@ const KNOWN = {
   state: K("id", "name", "color", "locked", "final", "requireAck"),
   tr: K("id", "from", "to", "name", "assign", "signature", "approverOnly", "adminOnly", "needsComment"),
   view: K("id", "name", "owner", "shared", "builtin", "filter", "groupBy"),
-  obj: K("id", "type", "classId", "title", "props", "versions", "createdAt", "createdBy", "modifiedAt", "modifiedBy", "checkedOutBy", "checkedOutAt", "workflow", "acl", "comments", "acks", "favoritesBy", "deleted", "deletedAt", "deletedBy", "archived", "isTemplate", "retention"),
+  obj: K("id", "type", "classId", "title", "props", "versions", "createdAt", "createdBy", "modifiedAt", "modifiedBy", "checkedOutBy", "checkedOutAt", "workflow", "acl", "comments", "acks", "favoritesBy", "deleted", "deletedAt", "deletedBy", "archived", "isTemplate", "retention", "revs"),
   objRetention: K("hold", "flagged"),
   hist: K("at", "by", "from", "to", "name", "comment", "signature"),
   ver: K("v", "at", "by", "comment", "title", "files", "props", "signature"),
@@ -254,12 +264,31 @@ function toRows(s, core) {
     (o.comments || []).forEach((c, j) => R.doc_comments.push([o.id, c.id, j, c.by ?? null, isoOrNull(c.at), c.text ?? null, c.v ?? null, json(meta(c, KNOWN.comment))]));
     (o.acks || []).forEach((k, j) => R.doc_acknowledgements.push([o.id, j, k.by ?? null, isoOrNull(k.at), k.v ?? null]));
     (o.favoritesBy || []).forEach((u, j) => R.doc_favorites.push([o.id, j, u]));
+    (o.revs || []).forEach((r, j) => {
+      R.doc_revisions.push([o.id, r.letter, j, r.state, r.customerRev ?? null, r.note ?? null, r.basedOn ?? null, isoOrNull(r.createdAt), r.createdBy ?? null,
+        isoOrNull(r.submittedAt), r.submittedBy ?? null, isoOrNull(r.releasedAt), isoOrNull(r.supersededAt), r.supersededBy ?? null, json(meta(r, KNOWN.rev))]);
+      (r.files || []).forEach((f, k) => {
+        const text = typeof f.text === "string" ? f.text : "";
+        const seen = fileText.get(f.sha);
+        if (!seen || (!seen.text && text)) fileText.set(f.sha, { size: f.size || 0, mime: f.mime || "application/octet-stream", text });
+        R.doc_revision_files.push([o.id, r.letter, k, f.sha, f.name ?? null, f.mime ?? null, num(f.size), text, f.ecoId ?? null, f.from ?? null, isoOrNull(f.at), f.by ?? null, json(meta(f, KNOWN.revFile))]);
+      });
+      (r.ecos || []).forEach((e, k) => R.doc_revision_ecos.push([o.id, r.letter, k, e]));
+      (r.approvals || []).forEach((a, k) => {
+        const g = a.signature || null;
+        const extra = meta(a, KNOWN.approval) || {};
+        if (g) { const gx = meta(g, KNOWN.sig); extra.signature = { by: g.by, reason: g.reason, ...(gx || {}) }; }
+        R.doc_revision_approvals.push([o.id, r.letter, k, a.user, bool(a.adhoc), a.decision ?? null, isoOrNull(a.at), a.comment ?? null,
+          g ? g.name ?? null : null, g ? g.meaning ?? null : null, g ? isoOrNull(g.at) : null, json(Object.keys(extra).length ? extra : null)]);
+      });
+    });
   });
   // Files: text kept once per checksum; a version whose text differs keeps its own.
-  for (const row of R.doc_version_files) {
+  for (const row of [...R.doc_version_files, ...R.doc_revision_files]) {
     const ft = fileText.get(row[3]);
     row[7] = ft && ft.text === row[7] ? null : row[7];
   }
+  (s.numbering || []).forEach((n, i) => R.doc_number_schemes.push([n.id, i, n.name ?? null, n.prefix, num(n.digits) ?? 5, num(n.start) ?? 1, json(meta(n, KNOWN.scheme))]));
   for (const [sha, f] of fileText) R.doc_files.push([sha, f.size, f.mime, f.text || ""]);
 
   (s.assignments || []).forEach((a, i) => {
@@ -368,6 +397,41 @@ function fromRows(D) {
   const comments = group(D.doc_comments, "object_id");
   const acks = group(D.doc_acknowledgements, "object_id");
   const favs = group(D.doc_favorites, "object_id");
+  const revRows = group(D.doc_revisions || [], "object_id");
+  const revFiles = group(D.doc_revision_files || [], (r) => r.object_id + "#" + r.letter);
+  const revEcos = group(D.doc_revision_ecos || [], (r) => r.object_id + "#" + r.letter);
+  const revApps = group(D.doc_revision_approvals || [], (r) => r.object_id + "#" + r.letter);
+  const revsFrom = (id) => {
+    const list = (revRows.get(id) || []).sort(byPos);
+    if (!list.length) return undefined;
+    return list.map((r) => {
+      const k = id + "#" + r.letter;
+      const x = { ...(ex(r) || {}) };
+      return mk(x, [
+        ["letter", r.letter], ["state", r.state], ["customerRev", r.customer_rev ?? ""], ["note", r.note ?? ""], ["basedOn", r.based_on],
+        ["createdAt", fromTs(r.created_at)], ["createdBy", r.created_by], ["submittedAt", fromTs(r.submitted_at)], ["submittedBy", r.submitted_by],
+        ["releasedAt", fromTs(r.released_at)], ["supersededAt", fromTs(r.superseded_at)], ["supersededBy", r.superseded_by],
+        ["files", (revFiles.get(k) || []).sort(byPos).map((f) => {
+          const o = mk(ex(f), [["name", f.name], ["size", num(f.size_bytes)], ["mime", f.mime], ["sha", f.sha256],
+            ["text", f.text_override !== null ? f.text_override : (files.get(f.sha256) || {}).text || ""], ["at", fromTs(f.added_at)], ["by", f.added_by]]);
+          if (f.eco_id) o.ecoId = f.eco_id;
+          if (f.carried_from) o.from = f.carried_from;
+          return o;
+        })],
+        ["ecos", (revEcos.get(k) || []).sort(byPos).map((e) => e.eco_id)],
+        ["approvals", (revApps.get(k) || []).sort(byPos).map((a) => {
+          const x2 = { ...(ex(a) || {}) };
+          const gx = x2.signature; delete x2.signature;
+          const o = mk(Object.keys(x2).length ? x2 : null, [["user", a.user_key], ["adhoc", a.adhoc], ["decision", a.decision], ["at", fromTs(a.decided_at)], ["comment", a.comment]]);
+          if (a.signature_name || gx) {
+            const { by, reason, ...more } = gx || {};
+            o.signature = { by: by ?? a.user_key, name: a.signature_name, meaning: a.signature_meaning, reason: reason ?? "", at: fromTs(a.signed_at), ...more };
+          }
+          return o;
+        })],
+      ]);
+    });
+  };
   const sigFrom = (g) => mk(ex(g), [["by", g.signed_by], ["name", g.name], ["meaning", g.meaning], ["reason", g.reason], ["at", fromTs(g.signed_at)]]);
 
   s.objects = {};
@@ -409,6 +473,8 @@ function fromRows(D) {
       ["archived", r.archived], ["isTemplate", r.is_template],
       ["retention", r.has_retention ? mk(r.retention_extra, [["hold", r.legal_hold], ["flagged", fromTs(r.retention_flagged_at)]]) : null],
     ]);
+    const revs = revsFrom(r.id);
+    if (revs) s.objects[r.id].revs = revs;
   }
 
   const people = group(D.doc_assignment_people, "assignment_id");
@@ -431,6 +497,7 @@ function fromRows(D) {
   s.recent = {};
   for (const r of D.doc_recent.sort((a, b) => a.user_position - b.user_position || a.position - b.position)) (s.recent[r.user_key] ||= []).push(r.object_id);
   if (v0.settings !== null && v0.settings !== undefined) s.settings = v0.settings;
+  if (D.doc_number_schemes && D.doc_number_schemes.length) s.numbering = D.doc_number_schemes.sort(byPos).map((n) => mk(ex(n), [["id", n.id], ["name", n.name], ["prefix", n.prefix], ["digits", Number(n.digits)], ["start", Number(n.start_at)]]));
   return s;
 }
 
@@ -445,6 +512,7 @@ async function load(client, org) {
     const cols = t === "doc_files" ? "sha256, size_bytes, mime, text" : "*";
     const where = t === "doc_files"
       ? "org_id = $1 AND sha256 IN (SELECT sha256 FROM doc_version_files WHERE org_id = $1)"
+        + " OR org_id = $1 AND sha256 IN (SELECT sha256 FROM doc_revision_files WHERE org_id = $1)"
       : "org_id = $1";
     D[t] = (await client.query(`SELECT ${cols} FROM ${t} WHERE ${where}${order}${limit}`, [org])).rows;
   }
