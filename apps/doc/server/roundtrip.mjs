@@ -86,6 +86,26 @@ try {
     const e = vault.applyOp(s, alex, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-RT-1 test", props: { p_customer: vault.customersOf(dwg), p_econumber: "ECO-RT-1" } });
     vault.applyOp(s, alex, "linkEco", { id: dwg.id, eco: e.id });
   });
+  {
+    const ctl = Object.values(s.objects).find((o) => o.revs && o.revs.some((r) => r.state === "review"));
+    const fsha = crypto.createHash("sha256").update("rev c file").digest("hex");
+    await step("controlled document: last approval releases rev B", () => vault.applyOp(s, alex, "decideRev", { id: ctl.id, decision: "approve", signatureName: alex.name, comment: "Released" }));
+    await step("controlled document: rev C with a file and an ECO", () => {
+      vault.applyOp(s, alex, "reviseDoc", { id: ctl.id, reason: "Round trip", customerRev: "3" });
+      vault.applyOp(s, alex, "addRevFiles", { id: ctl.id, files: [{ name: "c.txt", size: 10, mime: "text/plain", sha: fsha, text: "rev c file" }] });
+      const e = vault.applyOp(s, alex, "createObject", { type: "eco", classId: "c_custeco", title: "ECO-RT-2", props: { p_customer: vault.customersOf(ctl), p_econumber: "ECO-RT-2" } }).id;
+      vault.applyOp(s, alex, "linkRevEco", { id: ctl.id, eco: e });
+      vault.applyOp(s, alex, "relateRevFile", { id: ctl.id, rev: "C", sha: fsha, eco: e });
+    });
+    await step("controlled document: sent for release and sent back", () => {
+      vault.applyOp(s, alex, "submitRev", { id: ctl.id, approvers: [s.users[2].id] });
+      vault.applyOp(s, s.users[1], "decideRev", { id: ctl.id, decision: "reject", comment: "Not yet" });
+    });
+    await step("document numbering", () => vault.applyOp(s, alex, "saveNumbering", { name: "Drawings", prefix: "DRW-", digits: 6, start: 100 }));
+    const n = (await pool.query("SELECT (SELECT count(*) FROM doc_revisions WHERE org_id=$1) r, (SELECT count(*) FROM doc_revision_files WHERE org_id=$1) f, (SELECT count(*) FROM doc_revision_ecos WHERE org_id=$1) e, (SELECT count(*) FROM doc_revision_approvals WHERE org_id=$1) a, (SELECT count(*) FROM doc_number_schemes WHERE org_id=$1) n", [ORG])).rows[0];
+    console.log("revision tables:", n);
+    if (!(Number(n.r) >= 3 && Number(n.f) >= 3 && Number(n.e) >= 2 && Number(n.a) >= 3 && Number(n.n) === 2)) { fails++; console.log("FAIL revision rows"); }
+  }
   const sha = crypto.createHash("sha256").update("new text").digest("hex");
   await step("check out", () => vault.applyOp(s, alex, "checkOut", { id: d1.id }));
   await step("check in a new file", () => vault.applyOp(s, alex, "checkIn", { id: d1.id, files: [{ name: "new.txt", size: 8, mime: "text/plain", sha, text: "new text" }] }));

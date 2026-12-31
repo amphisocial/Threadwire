@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Upload, Camera, Sparkles, AlertTriangle, FileText, X } from "lucide-react";
 import { useApp, Modal, PropInput, size } from "./common.jsx";
-import { getClass, getType, currentVersion, findDuplicates, displayValue } from "../core/vault.js";
+import { getClass, getType, currentVersion, findDuplicates, displayValue, nextDocNumber } from "../core/vault.js";
 import { suggestMetadata } from "../core/ai.js";
 import { readFile, sha256Hex } from "../core/extract.js";
 
@@ -29,6 +29,7 @@ export default function NewDocument({ opts, onClose }) {
   const [templateId, setTemplateId] = useState(opts.templateId || "");
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
+  const [customerRev, setCustomerRev] = useState("");
   const cam = useRef();
   const t = getType(state, type);
   const classes = state.classes.filter((c) => c.type === type);
@@ -91,9 +92,10 @@ export default function NewDocument({ opts, onClose }) {
         classId: cls?.id,
         title: title.trim(),
         props,
+        ...(cls?.controlled ? { customerRev } : {}),
         files: list.map(({ name, size: sz, mime, sha, text }) => ({ name, size: sz, mime, sha, text })),
       });
-      say(r.duplicates && r.duplicates.length ? "Saved. The same file was already in the vault, so check the duplicate." : "Saved to the vault.");
+      say(r.number ? `Saved as ${r.number} rev A. Send it for release from its Release tab.` : r.duplicates && r.duplicates.length ? "Saved. The same file was already in the vault, so check the duplicate." : "Saved to the vault.");
       onClose();
       open(r.id);
     } catch { setBusy(false); }
@@ -171,7 +173,12 @@ export default function NewDocument({ opts, onClose }) {
             <select value={cls?.id || ""} onChange={(e) => setClassId(e.target.value)}>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            {cls?.props.map((pid) => (
+            {cls?.controlled && <>
+              <label>Document number</label><span><b>{nextDocNumber(state, cls.numbering) || "Set up numbering first"}</b> <span className="small mute">given by the system when you save</span></span>
+              <label>Revision</label><span><b>A</b> <span className="small mute">the first revision</span></span>
+              <label>Customer revision</label><input value={customerRev} onChange={(e) => setCustomerRev(e.target.value)} placeholder="The customer's own revision, if they gave one" />
+            </>}
+            {cls?.props.filter((pid) => !(cls.controlled && (pid === "p_docnumber" || pid === "p_revision"))).map((pid) => (
               <React.Fragment key={pid}>
                 <label title={sugg && sugg.why[pid] ? "From the file: " + sugg.why[pid] : ""}>
                   {state.props.find((p) => p.id === pid)?.name}{cls.required.includes(pid) ? " *" : ""}
@@ -181,6 +188,7 @@ export default function NewDocument({ opts, onClose }) {
               </React.Fragment>
             ))}
           </div>
+          {cls?.controlled && <p className="small mute" style={{ marginTop: 10 }}>These files become rev A. When it's ready, send it for release; once every approver signs, it's released and locked. Changes go in rev B.</p>}
           {cls?.workflow && <p className="small mute" style={{ marginTop: 10 }}>It starts in the {state.workflows.find((w) => w.id === cls.workflow)?.name} workflow.</p>}
         </div>
       </div>

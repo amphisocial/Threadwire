@@ -3,7 +3,7 @@ import { Plus, Download, Trash2 } from "lucide-react";
 import { useApp, Modal, fmtDate, askBox } from "./common.jsx";
 
 const askConfirm = (title, message) => askBox({ title, message, ok: "Yes", danger: true });
-import { userName, retentionDue, uid, TEMPLATES, templateAdded } from "../core/vault.js";
+import { userName, retentionDue, uid, TEMPLATES, templateAdded, nextDocNumber } from "../core/vault.js";
 import { describe } from "./Home.jsx";
 
 const TABS = [
@@ -42,6 +42,7 @@ function Structure() {
   const [cls, setCls] = useState(null);
   const [prop, setProp] = useState(null);
   const [type, setType] = useState(null);
+  const [scheme, setScheme] = useState(null);
   return (
     <div className="grid g2" style={{ alignItems: "start" }}>
       <div className="card">
@@ -53,13 +54,23 @@ function Structure() {
             {state.classes.filter((c) => c.type === t.id).map((c) => (
               <div key={c.id} className="row between" style={{ padding: "7px 0", borderTop: "1px solid var(--line)", cursor: "pointer" }} onClick={() => setCls(c)}>
                 <span>{c.name}</span>
-                <span className="small mute">{c.props.length} details{c.workflow ? " · " + state.workflows.find((w) => w.id === c.workflow)?.name : ""}{c.retention ? ` · keep ${c.retention.years} years` : ""}</span>
+                <span className="small mute">{c.controlled ? `Numbered ${(state.numbering || []).find((n) => n.id === c.numbering)?.prefix || ""} · revisions · ` : ""}{c.props.length} details{c.workflow ? " · " + state.workflows.find((w) => w.id === c.workflow)?.name : ""}{c.retention ? ` · keep ${c.retention.years} years` : ""}</span>
               </div>
             ))}
           </div>
         ))}
       </div>
       <div>
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="row between"><h2>Document numbering</h2><button className="btn sm" onClick={() => setScheme({ digits: 5, start: 1 })}><Plus size={13} /> New numbering</button></div>
+          <p className="small mute" style={{ marginTop: -6 }}>Controlled documents get the next free number from their class's numbering: the prefix, then the number padded to its digits.</p>
+          {(state.numbering || []).map((n) => (
+            <div key={n.id} className="row between" style={{ padding: "7px 0", borderTop: "1px solid var(--line)", cursor: "pointer" }} onClick={() => setScheme(n)}>
+              <span>{n.name}</span>
+              <span className="small mute">Next: <b>{nextDocNumber(state, n.id)}</b> · used by {state.classes.filter((c) => c.numbering === n.id).map((c) => c.name).join(", ") || "no class yet"}</span>
+            </div>
+          ))}
+        </div>
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="row between"><h2>Properties</h2><button className="btn sm" onClick={() => setProp({ type: "text" })}><Plus size={13} /> New property</button></div>
           {state.props.map((p) => (
@@ -78,7 +89,30 @@ function Structure() {
       {cls && <ClassEditor c={cls} onClose={() => setCls(null)} />}
       {prop && <PropEditor p={prop} onClose={() => setProp(null)} />}
       {type && <TypeEditor t={type} onClose={() => setType(null)} />}
+      {scheme && <SchemeEditor n={scheme} onClose={() => setScheme(null)} />}
     </div>
+  );
+}
+
+function SchemeEditor({ n, onClose }) {
+  const { run } = useApp();
+  const [v, setV] = useState({ name: n.name || "", prefix: n.prefix || "", digits: n.digits || 5, start: n.start || 1 });
+  const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
+  const sample = (v.prefix || "PREFIX-") + String(Math.max(1, Number(v.start) || 1)).padStart(Math.max(1, Math.min(10, Number(v.digits) || 1)), "0");
+  return (
+    <Modal title={n.id ? `Numbering: ${n.name}` : "New numbering"} onClose={onClose}>
+      <div className="kv">
+        <label>Name</label><input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Drawings" autoFocus />
+        <label>Prefix</label><input value={v.prefix} onChange={(e) => set("prefix", e.target.value)} placeholder="DWG-" />
+        <label>Digits</label><input type="number" min="1" max="10" value={v.digits} onChange={(e) => set("digits", e.target.value)} style={{ width: 90 }} />
+        <label>Start at</label><input type="number" min="1" value={v.start} onChange={(e) => set("start", e.target.value)} style={{ width: 140 }} />
+        <label>Looks like</label><span><b>{sample}</b> <span className="small mute">If numbers with this prefix are already in the vault, it carries on after the highest one.</span></span>
+      </div>
+      <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+        <button className="btn g" onClick={onClose}>Cancel</button>
+        <button className="btn p" onClick={async () => { try { await run("saveNumbering", { id: n.id, ...v }, "Numbering saved."); onClose(); } catch { /* shown already */ } }}>Save</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -95,11 +129,22 @@ function ClassEditor({ c, onClose }) {
         <label>Name</label><input value={v.name || ""} onChange={(e) => set("name", e.target.value)} />
         <label>For</label>
         <select value={v.type} onChange={(e) => set("type", e.target.value)} disabled={!!c.id}>{state.objectTypes.map((t) => <option key={t.id} value={t.id}>{t.plural}</option>)}</select>
-        <label>Workflow</label>
+        {v.type === "document" && <>
+          <label>Numbered, with revisions</label>
+          <div>
+            <label className="check"><input type="checkbox" checked={!!v.controlled} disabled={!!c.id && Object.values(state.objects).some((o) => o.classId === c.id)} onChange={(e) => setV((o) => ({ ...o, controlled: e.target.checked, numbering: o.numbering || (state.numbering || [])[0]?.id, props: e.target.checked ? [...new Set(["p_docnumber", "p_revision", ...o.props])] : o.props }))} /> Controlled: the system gives each document a number, and it's released revision by revision (A, B, C…) with approvals</label>
+            {v.controlled && (
+              <select value={v.numbering || ""} onChange={(e) => set("numbering", e.target.value)} style={{ width: "auto", marginTop: 6 }}>
+                {(state.numbering || []).map((n) => <option key={n.id} value={n.id}>{n.name} ({n.prefix}…)</option>)}
+              </select>
+            )}
+          </div>
+        </>}
+        {!v.controlled && <><label>Workflow</label>
         <select value={v.workflow || ""} onChange={(e) => set("workflow", e.target.value || null)}>
           <option value="">None</option>
           {state.workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </select>
+        </select></>}
         <label>Words that point to it</label><input value={v.keywords} onChange={(e) => set("keywords", e.target.value)} placeholder="Used to suggest this class for new files" />
         <label>Keep for</label>
         <div className="row wrap">
@@ -124,8 +169,8 @@ function ClassEditor({ c, onClose }) {
           <option value="everyone">Everyone</option>
           <option value="restricted">Only admins{state.groups.length ? " and chosen groups" : ""}</option>
         </select>
-        <label>Customer portal</label>
-        <label className="check"><input type="checkbox" checked={!!v.portalUpload} disabled={!v.props.includes("p_customer")} onChange={(e) => set("portalUpload", e.target.checked)} /> People in the customer portal can send this kind of document{!v.props.includes("p_customer") ? " (add the Customer detail first)" : ""}</label>
+        {!v.controlled && <><label>Customer portal</label>
+        <label className="check"><input type="checkbox" checked={!!v.portalUpload} disabled={!v.props.includes("p_customer")} onChange={(e) => set("portalUpload", e.target.checked)} /> People in the customer portal can send this kind of document{!v.props.includes("p_customer") ? " (add the Customer detail first)" : ""}</label></>}
         {v.defaultAcl && (
           <>
             <label>Groups that can see it</label>

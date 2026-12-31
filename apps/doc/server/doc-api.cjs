@@ -192,9 +192,10 @@ async function openStore() {
   const { Pool } = require("pg");
   pool = new Pool({ connectionString: url, max: 5 });
   pool.on("error", (e) => log("postgres pool error", e.message));
-  const t = await pool.query("SELECT to_regclass('doc_vaults') AS v, to_regclass('doc_files') AS f, to_regclass('doc_events') AS e, to_regclass('doc_objects') AS o, to_regclass('doc_audit') AS a");
+  const t = await pool.query("SELECT to_regclass('doc_vaults') AS v, to_regclass('doc_files') AS f, to_regclass('doc_events') AS e, to_regclass('doc_objects') AS o, to_regclass('doc_audit') AS a, to_regclass('doc_revision_approvals') AS r");
   if (!t.rows[0].v || !t.rows[0].f || !t.rows[0].e) throw new Error("The Docs tables are missing. Run db/migrations/023_docs.sql and 025_docs_tables.sql.");
   if (!t.rows[0].o || !t.rows[0].a) throw new Error("The Docs tables are missing. Run db/migrations/025_docs_tables.sql.");
+  if (!t.rows[0].r) throw new Error("The controlled-document tables are missing. Run db/migrations/028_docs_revisions.sql.");
   store = pgStore;
   await importFileVaults();
 }
@@ -229,11 +230,14 @@ async function loadVault(org, name) {
   if (store === pgStore && !UUID.test(org)) throw Object.assign(new Error("Your account isn't linked to a company yet."), { status: 403 });
   let state = await store.load(org);
   if (!state) {
-    state = core.vault.emptyVault(name || "Company vault");
+    state = core.vault.newVault(name || "Company vault");
     await store.create(org, state);
     state = (await store.load(org)) || state;
     log("created vault for org", org);
   }
+  // Vaults made before controlled documents get numbering, the controlled
+  // class and customer ECOs; saved with the next change.
+  if (core.vault.upgradeVault(state)) log("added controlled documents to vault", org);
   await fsp.mkdir(path.join(orgDir(org), "files"), { recursive: true, mode: 0o700 });
   if (vaults.has(org)) return vaults.get(org); // another request loaded it meanwhile
   const v = { org, state, chain: Promise.resolve() };
