@@ -1,0 +1,18 @@
+# Keep the private install image build small and free of anything private.
+.git
+.github
+**/node_modules
+**/dist
+**/.env.local
+backend/.env
+backend/.venv
+**/__pycache__
+**/*.bak*
+**/*.md
+!selfhost/**
+frontend
+patches
+samples
+deploy
+*.patch
+*.py

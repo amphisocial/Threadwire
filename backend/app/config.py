@@ -105,6 +105,18 @@ class Settings:
     def s3_enabled(self) -> bool:
         return bool(self.s3_bucket)
 
+    # Private install: Threadwire running in a customer's own cloud, started by
+    # the install gateway (selfhost/gateway). The gateway checks the license and
+    # passes the products it turns on; Docs is always on when the license is good.
+    self_hosted = os.environ.get("TW_SELF_HOSTED", "") == "1"
+    licensed_products = tuple(
+        p.strip() for p in os.environ.get("TW_LICENSED_PRODUCTS", "").split(",") if p.strip())
+    # Threadwire's own server only: signs license keys for private installs.
+    # Base64 of the 32-byte Ed25519 private key. Never set it in an install.
+    license_private_key = os.environ.get("TW_LICENSE_PRIVATE_KEY", "")
+    # A private install's staff-account limit, from its license (empty = none).
+    license_max_users = int(os.environ.get("TW_LICENSE_MAX_USERS") or 0) or None
+
     contact_recipients = os.environ.get("CONTACT_RECIPIENTS", "anu@threadwire.ai,maro@threadwire.ai")
 
     def secret_key(self) -> bytes:

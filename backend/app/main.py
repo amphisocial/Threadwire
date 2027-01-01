@@ -15,6 +15,7 @@ from typing import List, Optional
 from pydantic import BaseModel, EmailStr, Field
 
 from . import agent, agents, billing, case_studies, connectors_rest, db, emailer, importer, mfa, storage, workforce
+from . import license as license_keys
 from .ai import ai_complete
 from .config import settings
 from .crypto import decrypt_bytes, encrypt_str
@@ -183,6 +184,12 @@ PENDING_DETAIL = "Your company's Threadwire admin hasn't approved your account y
 # company plans: one plan per company by number of users, with storage
 # --------------------------------------------------------------------------- #
 def plan_info(plan_key, storage_limit_gb=None) -> dict:
+    if settings.self_hosted:
+        # A private install's limits come from its license, and its files sit on
+        # the customer's own storage, so only the license's user count applies.
+        return {"key": "private", "label": "Private install", "min_users": 1,
+                "users": settings.license_max_users, "storage_gb": int(storage_limit_gb or 1048576),
+                "plans": []}
     key = plan_key if plan_key in settings.PLANS else "team"
     p = settings.PLANS[key]
     return {"key": key, "label": p["label"], "min_users": p["min_users"], "users": p["users"],
@@ -241,20 +248,24 @@ PRODUCT_KEYS = ("delivery", "workforce", "requirements")
 
 
 def effective_products(row) -> list:
-    """(company baseline ∪ per-user grants) − per-user restrictions, ordered."""
+    """(company baseline ∪ per-user grants) − per-user restrictions, ordered.
+    In a private install, only the products its license turns on count."""
     base = set(row.get("org_products") or [])
     grants = set(row.get("product_grants") or [])
     restrict = set(row.get("product_restrictions") or [])
     eff = (base | grants) - restrict
+    if settings.self_hosted:
+        eff &= set(settings.licensed_products)
     return [p for p in PRODUCT_KEYS if p in eff]
 
 
 def is_unlimited(user) -> bool:
-    return bool(user.get("enterprise")) or (user.get("plan") == "pro")
+    # A private install is paid for by its license, so no per-user caps apply.
+    return settings.self_hosted or bool(user.get("enterprise")) or (user.get("plan") == "pro")
 
 
 def plan_label(user) -> str:
-    if user.get("enterprise"):
+    if settings.self_hosted or user.get("enterprise"):
         return "enterprise"
     return user.get("plan") or "free"
 
@@ -382,6 +393,10 @@ async def register(body: RegisterIn, resp: Response, background: BackgroundTasks
     secret = mfa.new_secret()
     async with db.pool().acquire() as con:
         async with con.transaction():
+            # A private install has one company. Its first admin signs up from
+            # the setup page; everyone after that joins by invite.
+            if settings.self_hosted and await con.fetchval("SELECT 1 FROM users LIMIT 1"):
+                raise HTTPException(403, "New accounts join by invite from your Threadwire admin.")
             if await con.fetchval("SELECT 1 FROM users WHERE lower(email) = lower($1)", body.email):
                 raise HTTPException(409, "That email is already in use")
 
@@ -629,7 +644,9 @@ async def me(user: dict = Depends(current_user_or_portal)):
     pub["quote_to_order"] = bool(user.get("quote_to_order"))
     pub["compliance_enabled"] = bool(user.get("compliance_enabled"))
     pub["products"] = effective_products(user)          # effective entitlements
-    pub["company_products"] = list(user.get("org_products") or [])
+    pub["company_products"] = [p for p in (user.get("org_products") or [])
+                               if not settings.self_hosted or p in settings.licensed_products]
+    pub["self_hosted"] = settings.self_hosted
     pub["product_grants"] = list(user.get("product_grants") or [])
     pub["product_restrictions"] = list(user.get("product_restrictions") or [])
     pub["is_platform_admin"] = user.get("role") == "superadmin"
@@ -712,6 +729,65 @@ async def set_company_plan(org_id: str, body: CompanyPlanIn, user: dict = Depend
             await con.execute("UPDATE organizations SET plan=$2, storage_limit_gb=$3 WHERE id=$1",
                               oid, body.plan, body.storage_limit_gb)
     return {"id": org_id, **plan_info(body.plan, body.storage_limit_gb), "users_used": used}
+
+
+# --------------------------------------------------------------------------- #
+# Platform admin: license keys for private installs (a customer running
+# Threadwire in its own cloud). Signed here with TW_LICENSE_PRIVATE_KEY; the
+# install checks them with the matching public key baked into its image.
+# --------------------------------------------------------------------------- #
+class LicenseIssueIn(BaseModel):
+    customer: str = Field(min_length=1, max_length=200)
+    products: List[str] = Field(min_length=1)
+    expires: str = Field(min_length=10, max_length=10)
+    users: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    site: Optional[str] = Field(default=None, max_length=253)
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+def _license_row(r) -> dict:
+    return {"license_id": r["license_id"], "customer": r["customer"], "products": list(r["products"] or []),
+            "expires": r["expires_on"].isoformat(), "users": r["max_users"], "site": r["site"], "note": r["note"],
+            "license_key": r["license_key"], "issued_at": r["issued_at"].isoformat(),
+            "issued_by": r["issued_by_email"]}
+
+
+@app.get("/api/platform/licenses")
+async def platform_licenses(user: dict = Depends(current_user)):
+    require_platform_admin(user)
+    public_key = None
+    if settings.license_private_key:
+        try:
+            public_key = license_keys.public_key_b64(settings.license_private_key)
+        except ValueError:
+            public_key = None
+    async with db.pool().acquire() as con:
+        rows = await con.fetch(
+            "SELECT l.*, u.email AS issued_by_email FROM licenses_issued l "
+            "LEFT JOIN users u ON u.id = l.issued_by ORDER BY l.issued_at DESC LIMIT 500")
+    return {"configured": bool(public_key), "public_key": public_key,
+            "products": list(license_keys.PRODUCTS), "licenses": [_license_row(r) for r in rows]}
+
+
+@app.post("/api/platform/licenses")
+async def issue_license(body: LicenseIssueIn, user: dict = Depends(current_user)):
+    require_platform_admin(user)
+    if settings.self_hosted:
+        raise HTTPException(403, "License keys are issued by Threadwire, not from an install.")
+    if not settings.license_private_key:
+        raise HTTPException(409, "TW_LICENSE_PRIVATE_KEY isn't set on this server, so no key can be signed.")
+    try:
+        key, payload = license_keys.sign(body.model_dump(), settings.license_private_key)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    async with db.pool().acquire() as con:
+        row = await con.fetchrow(
+            "INSERT INTO licenses_issued (license_id, customer, products, expires_on, max_users, site, note, license_key, issued_by) "
+            "VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9) "
+            "RETURNING *, (SELECT email FROM users WHERE id = $9) AS issued_by_email",
+            payload["id"], payload["customer"], payload["products"], datetime.fromisoformat(payload["expires"]).date(),
+            payload["users"], payload["site"], (body.note or "").strip() or None, key, user["user_id"])
+    return _license_row(row)
 
 
 @app.put("/api/platform/orgs/{org_id}/products")
