@@ -9,7 +9,7 @@ import {
   updateSettings, loadSampleDataset, sampleCsvUrl,
   platformOrgs, setCompanyProducts, platformOrgUsers, setUserProducts,
   setMemberAllocation, approveMember, companyPlan, setCompanyPlan,
-  resetTwoStep,
+  resetTwoStep, listLicenses, issueLicense,
 } from "../lib/api.js";
 
 /* Size and plan helpers shared by the License and Users tabs. */
@@ -1194,6 +1194,86 @@ function SubscriptionsTab() {
   );
 }
 
+/* Platform admins only: license keys for private installs, where a customer
+   runs Threadwire in its own cloud. A key turns on the products it lists until
+   its end date; the install stops when it runs out. */
+const LICENSE_PRODUCTS = [["doc", "Docs"], ["delivery", "Delivery Intelligence"], ["workforce", "Workforce Management"]];
+function PrivateLicensesTab() {
+  const [data, setData] = useState(null);
+  const [f, setF] = useState({ customer: "", products: ["doc"], expires: "", users: "", site: "", note: "" });
+  const [made, setMade] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
+  const load = () => listLicenses().then(setData).catch((e) => setData({ error: e.message, licenses: [] }));
+  useEffect(() => { load(); }, []);
+  const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  const toggle = (p) => set("products", f.products.includes(p) ? f.products.filter((x) => x !== p) : [...f.products, p]);
+  const copy = (text, id) => { navigator.clipboard?.writeText(text).then(() => { setCopied(id); setTimeout(() => setCopied(""), 1500); }); };
+  async function issue() {
+    setErr(""); setBusy(true);
+    try {
+      const r = await issueLicense({ customer: f.customer.trim(), products: f.products, expires: f.expires, users: f.users ? Number(f.users) : null, site: f.site.trim() || null, note: f.note.trim() || null });
+      setMade(r); load();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const names = (ps) => ps.map((p) => (LICENSE_PRODUCTS.find(([k]) => k === p) || [p, p])[1]).join(", ");
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <div style={card}>
+        <div style={eyebrow}>Private installs</div>
+        <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginBottom: 14 }}>
+          A license key lets a customer run Threadwire in its own cloud. It turns on the products you tick until the end date, then the install stops until it gets a new key.
+          {data && !data.configured && <div style={{ color: C.red, marginTop: 8 }}>This server has no TW_LICENSE_PRIVATE_KEY setting, so it can't sign keys yet.</div>}
+          {data && data.public_key && <div style={{ marginTop: 8, fontSize: 12 }}>Matching public key for image builds: <code style={{ wordBreak: "break-all" }}>{data.public_key}</code></div>}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <input style={inp} placeholder="Customer company name" value={f.customer} onChange={(e) => set("customer", e.target.value)} />
+          <label style={{ fontSize: 12.5, color: C.muted, display: "flex", alignItems: "center", gap: 8 }}>Works through
+            <input style={{ ...inp, flex: 1 }} type="date" min={today} value={f.expires} onChange={(e) => set("expires", e.target.value)} /></label>
+          <input style={inp} placeholder="Most staff accounts (empty = no limit)" inputMode="numeric" value={f.users} onChange={(e) => set("users", e.target.value.replace(/\D/g, ""))} />
+          <input style={inp} placeholder="Only for this site, e.g. docs.example.com (optional)" value={f.site} onChange={(e) => set("site", e.target.value)} />
+        </div>
+        <div style={{ display: "flex", gap: 14, margin: "12px 0", flexWrap: "wrap" }}>
+          {LICENSE_PRODUCTS.map(([k, label]) => (
+            <label key={k} style={{ fontSize: 13, display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+              <input type="checkbox" checked={f.products.includes(k)} onChange={() => toggle(k)} /> {label}
+            </label>
+          ))}
+        </div>
+        <input style={inp} placeholder="Note for Threadwire (optional), e.g. order number" value={f.note} onChange={(e) => set("note", e.target.value)} />
+        <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12 }}>
+          <button style={{ ...btnP, opacity: busy ? 0.7 : 1 }} disabled={busy || !f.customer.trim() || !f.expires || !f.products.length || !(data && data.configured)} onClick={issue}>{busy ? "Signing…" : "Issue license key"}</button>
+          {err && <span style={{ color: C.red, fontSize: 12.5 }}>{err}</span>}
+        </div>
+        {made && (
+          <div style={{ marginTop: 14, padding: 12, border: `1px solid ${C.line}`, borderRadius: 10 }}>
+            <div style={{ fontSize: 13, marginBottom: 6 }}>Key for <b>{made.customer}</b>: {names(made.products)}, through {made.expires}.</div>
+            <textarea readOnly value={made.license_key} style={{ ...inp, width: "100%", minHeight: 80, fontSize: 11.5 }} onFocus={(e) => e.target.select()} />
+            <button style={btn} onClick={() => copy(made.license_key, "new")}>{copied === "new" ? "Copied" : "Copy key"}</button>
+          </div>
+        )}
+      </div>
+      <div style={card}>
+        <div style={eyebrow}>Issued keys</div>
+        {!data && <div style={{ color: C.muted, fontSize: 13 }}>Loading…</div>}
+        {data && data.error && <div style={{ color: C.red, fontSize: 13 }}>{data.error}</div>}
+        {data && !data.error && !data.licenses.length && <div style={{ color: C.muted, fontSize: 13 }}>No keys issued yet.</div>}
+        {data && data.licenses.map((l) => (
+          <div key={l.license_id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "9px 0", borderTop: `1px solid ${C.line}`, fontSize: 13 }}>
+            <div style={{ flex: 1 }}>
+              <b>{l.customer}</b> <span style={{ color: C.muted }}>{l.license_id}</span>
+              <div style={{ color: C.muted, fontSize: 12 }}>{names(l.products)} · through {l.expires}{l.expires < today ? " (ended)" : ""}{l.users ? ` · up to ${l.users} users` : ""}{l.site ? ` · ${l.site}` : ""}{l.note ? ` · ${l.note}` : ""} · issued {l.issued_at.slice(0, 10)}{l.issued_by ? ` by ${l.issued_by}` : ""}</div>
+            </div>
+            <button style={btn} onClick={() => copy(l.license_key, l.license_id)}>{copied === l.license_id ? "Copied" : "Copy key"}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Admin({ user, onClose }) {
   const isAdmin = user.role === "org_admin" || user.role === "superadmin";
   const isPlatformAdmin = user.role === "superadmin";
@@ -1230,7 +1310,7 @@ export default function Admin({ user, onClose }) {
             { id: "compliance", label: "Data Sources", icon: "🧬" },
             { id: "settings", label: "Settings", icon: "⚙" },
             { id: "license", label: "License", icon: "★" },
-            ...(isPlatformAdmin ? [{ id: "subscriptions", label: "Subscriptions", icon: "🧩" }] : []),
+            ...(isPlatformAdmin ? [{ id: "subscriptions", label: "Subscriptions", icon: "🧩" }, { id: "licenses", label: "Private installs", icon: "🔑" }] : []),
           ]}
           active={tab} setActive={setTab}
         />
@@ -1242,6 +1322,7 @@ export default function Admin({ user, onClose }) {
         {tab === "settings" && <SettingsTab isAdmin={isAdmin} user={user} />}
         {tab === "license" && <LicenseTab isAdmin={isAdmin} />}
         {tab === "subscriptions" && isPlatformAdmin && <SubscriptionsTab />}
+        {tab === "licenses" && isPlatformAdmin && <PrivateLicensesTab />}
       </div>
     </div>
   );

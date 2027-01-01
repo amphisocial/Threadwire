@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CSS } from "./styles.js";
+import { getInstall } from "../store/install.js";
 
 const post = (url, body) => fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -11,6 +12,15 @@ export default function SignIn() {
   const [setup, setSetup] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [inst, setInst] = useState(undefined);
+  const [sent, setSent] = useState(false);
+  useEffect(() => { getInstall().then(setInst); }, []);
+  const forgot = async () => {
+    setErr("");
+    if (!email.trim()) { setErr("Enter your work email first."); return; }
+    await post("/api/auth/password/forgot", { email }).catch(() => {});
+    setSent(true);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -61,9 +71,15 @@ export default function SignIn() {
           )}
           {err && <div className="small" style={{ color: "var(--red)", marginTop: 10 }}>{err}</div>}
           <button className="btn p" disabled={busy} style={{ width: "100%", justifyContent: "center", marginTop: 18 }}>{busy ? "Signing in…" : mfa ? "Verify" : "Sign in"}</button>
-          <p className="small mute" style={{ marginTop: 16, marginBottom: 0 }}>
-            No account yet? <a href="https://threadwire.ai">Start at threadwire.ai</a>. Or <a href="?demo=1">try the demo vault</a> with example documents.
-          </p>
+          {inst ? (
+            <p className="small mute" style={{ marginTop: 16, marginBottom: 0 }}>
+              {sent ? "If that email has an account, a reset link is on its way." : <>New people join by invite from your admin. <a href="#" onClick={(e) => { e.preventDefault(); forgot(); }}>Forgot your password?</a></>}
+            </p>
+          ) : inst === null && (
+            <p className="small mute" style={{ marginTop: 16, marginBottom: 0 }}>
+              No account yet? <a href="https://threadwire.ai">Start at threadwire.ai</a>. Or <a href="?demo=1">try the demo vault</a> with example documents.
+            </p>
+          )}
         </form>
       </div>
     </>

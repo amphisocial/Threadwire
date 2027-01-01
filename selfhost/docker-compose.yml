@@ -1,0 +1,33 @@
+# Threadwire private install. Copy this file to the server, set
+# THREADWIRE_IMAGE in a .env file next to it (Threadwire sends the address),
+# then run:  docker compose up -d
+#
+# Updating:   docker compose pull && docker compose up -d
+# Logs:       docker compose logs -f threadwire
+#
+# Put a load balancer or proxy with your TLS certificate in front of port 8080
+# (see INSTALL.md). Everything the install keeps on disk is in the
+# threadwire-data volume; your documents' records are in your Postgres.
+services:
+  threadwire:
+    image: ${THREADWIRE_IMAGE:?Set THREADWIRE_IMAGE in .env}
+    restart: unless-stopped
+    ports:
+      - "${THREADWIRE_PORT:-8080}:8080"
+    volumes:
+      - threadwire-data:/data
+    # Optional: set these instead of using the setup page, for example from
+    # AWS Secrets Manager. Settings here win over the setup page.
+    # environment:
+    #   TW_LICENSE_KEY: ${TW_LICENSE_KEY}
+    #   TW_SITE_URL: https://docs.example.com
+    #   DATABASE_URL: postgres://threadwire:PASSWORD@your-db.xxxxx.us-east-1.rds.amazonaws.com:5432/threadwire
+    #   TW_DB_SSL: verify
+    #   TW_SECRET_KEY: ${TW_SECRET_KEY}
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+volumes:
+  threadwire-data:

@@ -16,6 +16,7 @@ import Work from "./Work.jsx";
 import Reports from "./Reports.jsx";
 import Admin from "./Admin.jsx";
 import { isAdmin } from "../core/vault.js";
+import { ProductLinks, LicenseBanner, useInstall } from "./Products.jsx";
 
 const TYPE_ICON = { document: FileText, customer: Building2, project: FolderKanban, supplier: Truck, product: Box, shipment: Package, eco: GitPullRequest };
 
@@ -40,6 +41,7 @@ export default function App({ vault }) {
   const [side, setSide] = useState(false);
   const [q, setQ] = useState("");
   const toastT = useRef();
+  const [inst, reloadInst] = useInstall();
 
   useEffect(() => {
     const on = () => {
@@ -136,6 +138,7 @@ export default function App({ vault }) {
           {nav("work", "Templates", FileText, 0, ["templates"])}
           {nav("work", "Deleted items", Trash2, 0, ["deleted"])}
           {admin && nav("admin", "Settings", Settings)}
+          <ProductLinks inst={inst} admin={admin} onChanged={reloadInst} />
           <div style={{ flex: 1 }} />
           {vault.mode === "local" && (
             <div className="small mute" style={{ padding: "10px 8px", borderTop: "1px solid var(--line)" }}>
@@ -196,7 +199,7 @@ export default function App({ vault }) {
               )}
             </div>
           </div>
-          <div className="dm-body">{body}</div>
+          <div className="dm-body"><LicenseBanner inst={inst} admin={admin} />{body}</div>
         </main>
       </div>
       {openId && state.objects[openId] && <ObjectPanel id={openId} onClose={() => { setOpenId(null); if (location.hash.startsWith("#/o/")) history.back(); }} />}

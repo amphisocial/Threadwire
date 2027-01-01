@@ -1,3 +1,4 @@
+import { getInstall } from "./install.js";
 // Where the vault lives.
 //
 // ServerVault: the company vault on Threadwire's server (doc.threadwire.ai).
@@ -268,11 +269,13 @@ export class ServerVault extends Emitter {
 // demo vault if there's no document API (the preview, or a dev server).
 export async function detect() {
   const qs = new URLSearchParams(location.search);
+  // A private install has no demo vault: everything filed there is real work.
+  const inst = await getInstall();
   // ?demo=1 here, or ?try=1 from the "Try with sample data" button on threadwire.ai
-  if (qs.get("demo") === "1" || qs.get("try") === "1" || store.sget("twdocs.demo") === "1") return { kind: "local" };
+  if (!inst && (qs.get("demo") === "1" || qs.get("try") === "1" || store.sget("twdocs.demo") === "1")) return { kind: "local" };
   // On the real site, a document service that isn't answering is an error,
   // never a quiet switch to the demo vault (someone could file real work there).
-  const live = /(^|\.)threadwire\.ai$/.test(location.hostname);
+  const live = Boolean(inst) || /(^|\.)threadwire\.ai$/.test(location.hostname);
   try {
     const r = await fetch("/api/doc/session", { credentials: "include" });
     const ct = r.headers.get("content-type") || "";

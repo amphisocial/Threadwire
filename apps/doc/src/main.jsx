@@ -11,6 +11,7 @@ function Shell({ vault }) {
   return vault.user && vault.user.role === "portal" ? <Portal vault={vault} /> : <App vault={vault} />;
 }
 import SharedView from "./ui/SharedView.jsx";
+import { InviteAccept, ResetPassword } from "./ui/Account.jsx";
 import { CSS } from "./ui/styles.js";
 import { applyTheme } from "./ui/theme.js";
 import { LocalVault, ServerVault, detect, store } from "./store/adapters.js";
@@ -50,7 +51,7 @@ function Boot() {
       <style>{CSS}</style>
       <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "var(--ink2)", padding: 24, textAlign: "center" }}>
         {st.phase === "loading" && <div>Opening your vault…</div>}
-        {st.phase === "denied" && <div><h2>You can't open Threadwire Docs yet</h2><p>{st.detail || "Ask your Threadwire admin for access."}</p><a href="https://threadwire.ai">Back to threadwire.ai</a></div>}
+        {st.phase === "denied" && <div><h2>You can't open Threadwire Docs yet</h2><p>{st.detail || "Ask your Threadwire admin for access."}</p>{/(^|\.)threadwire\.ai$/.test(location.hostname) && <a href="https://threadwire.ai">Back to threadwire.ai</a>}</div>}
         {st.phase === "error" && <div><h2>The vault didn't open</h2><p>{st.detail}</p><button className="btn" onClick={() => location.reload()}>Try again</button></div>}
       </div>
     </>
@@ -58,4 +59,9 @@ function Boot() {
 }
 
 const shared = location.pathname.match(/^\/s\/([A-Za-z0-9]+)\/?$/);
-createRoot(document.getElementById("root")).render(shared ? <SharedView token={shared[1]} /> : <Boot />);
+const token = new URLSearchParams(location.search).get("token");
+const page = shared ? <SharedView token={shared[1]} />
+  : /^\/invite\/?$/.test(location.pathname) && token ? <InviteAccept token={token} />
+  : /^\/reset-password\/?$/.test(location.pathname) && token ? <ResetPassword token={token} />
+  : <Boot />;
+createRoot(document.getElementById("root")).render(page);

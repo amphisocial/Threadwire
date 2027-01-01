@@ -1,0 +1,120 @@
+# Builds the private install image (Threadwire running in a customer's own
+# cloud) and pushes it to Threadwire's own Amazon ECR repository. Customers
+# pull from there with read-only access to that one repository.
+#
+# Run it by hand from the Actions tab: "Private install image" > Run workflow,
+# with a version like 2027.01.0. It never runs on its own and never deploys.
+#
+# One-time setup (repo Settings > Secrets and variables > Actions > Variables):
+#   TW_LICENSE_PUBLIC_KEY  Threadwire's license public key, from
+#                          `node selfhost/tools/license.cjs keygen` (public half only)
+#   AWS_REGION             e.g. us-east-1
+#   AWS_ROLE_ARN           IAM role this workflow assumes through GitHub's OIDC,
+#                          allowed to push to the repository below
+#   ECR_REPOSITORY         e.g. threadwire/private-install
+# See selfhost/README.md for the role and the customer pull policy.
+name: Private install image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 2027.01.0"
+        required: true
+        type: string
+      push:
+        description: "Push to ECR (off = build and test only)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write # for the AWS sign-in through OIDC
+
+concurrency:
+  group: private-install-image
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: tw, POSTGRES_PASSWORD: tw, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U tw" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install cryptography
+      - name: Gateway and license tests
+        env:
+          TW_TEST_PG: postgres://tw:tw@127.0.0.1:5432/postgres
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          node --test selfhost/test/*.test.cjs
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the settings
+        env:
+          PUB: ${{ vars.TW_LICENSE_PUBLIC_KEY }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "$PUB" | grep -Eq '^[A-Za-z0-9+/]{43}=$' || { echo "::error::Set the TW_LICENSE_PUBLIC_KEY variable to Threadwire's license public key."; exit 1; }
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::The version must look like 2027.01.0"; exit 1; }
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/Dockerfile
+          load: true
+          tags: threadwire-private:${{ inputs.version }}
+          build-args: |
+            TW_LICENSE_PUBLIC_KEY=${{ vars.TW_LICENSE_PUBLIC_KEY }}
+            TW_VERSION=${{ inputs.version }}
+      - name: Check what's in the image
+        env:
+          IMG: threadwire-private:${{ inputs.version }}
+        run: |
+          set -e
+          n=$(docker run --rm --entrypoint sh "$IMG" -c "find /app -name '*.py' -o -name '*.map' -o -name '*.jsx' -o -name '*.md' | wc -l")
+          [ "$n" = "0" ] || { echo "::error::The image has $n source files in it."; exit 1; }
+          docker run -d --name tw -p 8080:8080 "$IMG"
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/healthz && break; sleep 2; done
+          curl -fs http://127.0.0.1:8080/healthz | grep -q '"phase":"setup"'
+          docker logs tw 2>&1 | grep -q "Setup code:"
+          docker run --rm --entrypoint python "$IMG" -c "import sys; sys.path.insert(0,'/app/backend'); import app.license"
+          docker rm -f tw
+      - name: Sign in to AWS
+        if: ${{ inputs.push }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Sign in to ECR
+        if: ${{ inputs.push }}
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Push
+        if: ${{ inputs.push }}
+        env:
+          IMG: threadwire-private:${{ inputs.version }}
+          REPO: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          minor="${VERSION%.*}"
+          for t in "$VERSION" "$minor" latest; do docker tag "$IMG" "$REPO:$t"; docker push "$REPO:$t"; done
+          echo "Pushed $REPO:$VERSION (also $minor and latest)" >> "$GITHUB_STEP_SUMMARY"

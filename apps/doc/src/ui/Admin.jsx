@@ -5,6 +5,7 @@ import { useApp, Modal, fmtDate, askBox } from "./common.jsx";
 const askConfirm = (title, message) => askBox({ title, message, ok: "Yes", danger: true });
 import { userName, retentionDue, uid, TEMPLATES, templateAdded, nextDocNumber } from "../core/vault.js";
 import { describe } from "./Home.jsx";
+import { useInstall } from "./Products.jsx";
 
 const TABS = [
   ["structure", "Classes and properties"],
@@ -18,16 +19,17 @@ const TABS = [
 
 export default function Admin({ tab }) {
   const { go } = useApp();
+  const [inst] = useInstall();
   return (
     <div>
       <h1>Settings</h1>
-      <p className="sub">Only admins see this. Changes apply to everyone in the vault.</p>
+      <p className="sub">Only admins see this. Changes apply to everyone in the vault.{inst && <> The license, database and email server are in <a href="/install/">Install settings</a>.</>}</p>
       <div className="tabs" style={{ padding: 0, marginBottom: 18 }}>
         {TABS.map(([k, l]) => <button key={k} className={"tab" + (tab === k ? " on" : "")} onClick={() => go("admin", k)}>{l}</button>)}
       </div>
       {tab === "structure" && <Structure />}
       {tab === "workflows" && <Workflows />}
-      {tab === "people" && <People />}
+      {tab === "people" && <>{inst && <StaffInvites />}<People /></>}
       {tab === "portal" && <CustomerPortal />}
       {tab === "retention" && <Retention />}
       {tab === "audit" && <Audit />}
@@ -324,6 +326,49 @@ function WorkflowEditor({ w, onClose }) {
 }
 
 // ---------------------------------------------------------------------------
+// On a private install there's no threadwire.ai to sign up at, so admins invite
+// their own staff here. The invite email links back to this site.
+async function inviteApi(url, method = "GET", body) {
+  const r = await fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const d = j.detail; throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => (x && x.msg) || "").join(" ") : "That didn't work."); }
+  return j;
+}
+function StaffInvites() {
+  const { say } = useApp();
+  const [list, setList] = useState(null);
+  const [email, setEmail] = useState("");
+  const [link, setLink] = useState(null);
+  const load = () => inviteApi("/api/invites").then(setList).catch((e) => say(e.message, true));
+  React.useEffect(() => { load(); }, []);
+  const invite = async () => {
+    try {
+      const r = await inviteApi("/api/invites", "POST", { email: email.trim() });
+      setLink(r.emailed ? null : { email: email.trim(), url: r.invite_url });
+      say(r.emailed ? `Invite sent to ${email.trim()}.` : "Invite made. Email isn't set up, so copy the link below and send it yourself.");
+      setEmail(""); load();
+    } catch (e) { say(e.message, true); }
+  };
+  const pending = (list || []).filter((i) => i.status === "pending");
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h2>Invite your staff</h2>
+      <p className="small mute" style={{ marginTop: -6 }}>Each person gets an email to set a password and two-step sign-in. Invites last 7 days.</p>
+      <div className="row">
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yourcompany.com" onKeyDown={(e) => e.key === "Enter" && email.trim() && invite()} />
+        <button className="btn p" disabled={!email.trim()} onClick={invite}>Invite</button>
+      </div>
+      {link && <div className="banner teal" style={{ marginTop: 10, wordBreak: "break-all" }}>Link for {link.email}: {link.url}</div>}
+      {pending.map((i) => (
+        <div key={i.id} className="row between" style={{ padding: "7px 0", borderTop: "1px solid var(--line)", marginTop: 8 }}>
+          <span>{i.email} <span className="small mute">invited {fmtDate(i.created_at)}</span></span>
+          <button className="btn g sm" onClick={async () => { try { await inviteApi("/api/invites/" + i.id, "DELETE"); say("Invite withdrawn."); load(); } catch (e) { say(e.message, true); } }}>Withdraw</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function People() {
   const { state, run, vault } = useApp();
   const [email, setEmail] = useState("");
