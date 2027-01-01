@@ -164,6 +164,7 @@ const pgStore = {
   // files plus compliance documents, the same count the main API shows admins.
   // null when the plan columns aren't there yet, so Docs keeps working.
   async storage(org, sha) {
+    if (process.env.TW_SELF_HOSTED === "1") return null; // a private install's disk is the customer's own
     try {
       const r = (await pool.query(
         `SELECT o.plan, o.storage_limit_gb,

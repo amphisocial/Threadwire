@@ -260,11 +260,12 @@ def effective_products(row) -> list:
 
 
 def is_unlimited(user) -> bool:
-    return bool(user.get("enterprise")) or (user.get("plan") == "pro")
+    # A private install is paid for by its license, so no per-user caps apply.
+    return settings.self_hosted or bool(user.get("enterprise")) or (user.get("plan") == "pro")
 
 
 def plan_label(user) -> str:
-    if user.get("enterprise"):
+    if settings.self_hosted or user.get("enterprise"):
         return "enterprise"
     return user.get("plan") or "free"
 

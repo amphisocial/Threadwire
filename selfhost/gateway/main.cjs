@@ -161,7 +161,7 @@ function serviceSpecs() {
   };
   const docEnv = {
     ...common, PORT: String(DOC_PORT), HOST: "127.0.0.1", TW_API_URL: "http://127.0.0.1:" + API_PORT,
-    DOC_STORE: "postgres", DATABASE_URL: db.urlFor(cfg.db, "node"), DOC_DATA_DIR: path.join(DATA, "doc-data"),
+    DOC_STORE: "postgres", DATABASE_URL: db.urlFor(cfg.db, "node"), TW_SELF_HOSTED: "1", DOC_DATA_DIR: path.join(DATA, "doc-data"),
   };
   const cmd = (envName, fallback) => { try { return process.env[envName] ? JSON.parse(process.env[envName]) : fallback; } catch { return fallback; } };
   return {

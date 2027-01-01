@@ -83,6 +83,14 @@ Prefer not to use the page? Set `TW_LICENSE_KEY`, `TW_SITE_URL`,
 commented lines in `docker-compose.yml`, or use AWS Secrets Manager), and the
 install starts on its own. You still create the first admin at `/install/`.
 
+### Optional: the AI assistant
+
+Docs' assistant ("Ask your documents") and the AI features in the other
+products call an AI model provider with your own account. Set
+`ANTHROPIC_API_KEY` on the container, in the `environment:` section of
+`docker-compose.yml`, and run `docker compose up -d`. Without a key the
+assistant can't answer, and everything else works as usual.
+
 ## 4. Invite your people
 
 In Docs, open **Settings ▸ People and groups ▸ Invite your staff**. Each

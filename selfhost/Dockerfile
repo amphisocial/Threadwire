@@ -19,8 +19,8 @@ WORKDIR /src
 COPY package.json ./
 COPY apps ./apps
 COPY selfhost ./selfhost
-RUN npm install --no-audit --no-fund \
- && npm install --no-save --no-audit --no-fund esbuild@0.24.2
+# esbuild comes with Vite, so the bundle step needs nothing extra.
+RUN npm install --no-audit --no-fund
 # Each product is built on its own. Vite makes no source maps unless asked, and any that appear are removed.
 RUN for a in doc delivery workforce; do npm run build -w "@threadwire/$a" || exit 1; done \
  && mkdir -p /out/web \
