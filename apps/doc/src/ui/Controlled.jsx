@@ -1,6 +1,7 @@
 // The panel for a controlled document: a system number, lettered revisions,
 // and per revision its files, its customer ECOs, its release and how it all
 // connects (the Ontology tab).
+import { OntologyTree, KIND, useNarrow } from "./Connections.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { X, Star, Upload, Send, ShieldCheck, CheckCircle2, XCircle, Undo2, GitBranch, Paperclip, FileText, Trash2, UserPlus, Network, PenLine } from "lucide-react";
 import { useApp, Modal, PropValue, FileBadge, fmtDate, ago, size, useAsync, askBox } from "./common.jsx";
@@ -26,16 +27,19 @@ function RevChip({ rev }) {
 const staff = (state) => state.users.filter((u) => u.role !== "portal");
 const ecoName = (e) => (e ? e.props.p_econumber || e.title : "(removed)");
 
-export default function Controlled({ id, onClose, initialTab }) {
+export default function Controlled({ id, onClose, initialTab: asked }) {
   const { state, user, run, open } = useApp();
   const obj = state.objects[id];
   const last = latestRev(obj);
-  const [letter, setLetter] = useState(last.letter);
+  // A tab can name a revision too, as "files@B".
+  const [initialTab, askedRev] = (asked || "").split("@");
+  const [letter, setLetter] = useState(obj.revs.some((r) => r.letter === askedRev) ? askedRev : last.letter);
   const rev = obj.revs.find((r) => r.letter === letter) || last;
   const waitingOnMe = (r) => r.state === "review" && (r.approvals || []).some((a) => a.user === user.id && !a.decision);
   const [tab, setTab] = useState(initialTab || (waitingOnMe(last) ? "release" : "files"));
   // A new revision, or a different document: show its newest revision.
-  useEffect(() => { setLetter(latestRev(state.objects[id]).letter); }, [id, obj.revs.length]); // eslint-disable-line
+  const firstLook = React.useRef(true);
+  useEffect(() => { if (firstLook.current && askedRev) { firstLook.current = false; return; } setLetter(latestRev(state.objects[id]).letter); }, [id, obj.revs.length]); // eslint-disable-line
   useEffect(() => { setTab(initialTab || (waitingOnMe(latestRev(state.objects[id])) ? "release" : "files")); }, [id]); // eslint-disable-line
   useEffect(() => {
     const k = (e) => e.key === "Escape" && !document.querySelector(".modal") && onClose();
@@ -444,7 +448,7 @@ function Approvals({ state, approvals }) {
   );
 }
 
-function DecideDialog({ obj, rev, decision, onClose }) {
+export function DecideDialog({ obj, rev, decision, onClose }) {
   const { state, user, run } = useApp();
   const [comment, setComment] = useState("");
   const [sig, setSig] = useState("");
@@ -482,18 +486,13 @@ function DecideDialog({ obj, rev, decision, onClose }) {
 // ---------------------------------------------------------------------------
 // Ontology: how this revision connects to the revisions around it, its ECOs,
 // its files, the contract and the customer. Click a box to go there.
-const KIND = {
-  rev: { color: "var(--teal)", label: "Revision" },
-  more: { color: "var(--mute)", label: "Revisions" },
-  eco: { color: "var(--amber)", label: "Customer ECO" },
-  file: { color: "var(--blue)", label: "File" },
-  contract: { color: "var(--ink2)", label: "Contract" },
-  customer: { color: "var(--ink2)", label: "Customer" },
-};
 
 function OntologyTab({ obj, rev, onRev, onTab }) {
   const { state, open } = useApp();
   const g = useMemo(() => ontology(state, obj, rev.letter), [state, obj, rev.letter]);
+  const narrow = useNarrow();
+  const [mode, setMode] = useState(null);
+  const shown = mode || (narrow ? "list" : "map");
   const W = 800;
   const BW = 160, BH = 46;
   // Columns: other revisions | this revision and its files | ECOs | contract and customer.
@@ -540,7 +539,15 @@ function OntologyTab({ obj, rev, onRev, onTab }) {
   const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
   return (
     <div>
-      <p className="small mute" style={{ marginTop: 0 }}><Network size={13} style={{ verticalAlign: -2 }} /> How rev {rev.letter} connects to other revisions, the customer's ECOs, its files, the contract and the customer. Click a box to open it.</p>
+      <div className="row between wrap" style={{ marginBottom: 10 }}>
+        <p className="small mute" style={{ margin: 0 }}><Network size={13} style={{ verticalAlign: -2 }} /> How rev {rev.letter} connects to other revisions, the customer's ECOs, its files, the contract and the customer. Tap any box to open it.</p>
+        <div className="seg">
+          <button className={shown === "list" ? "on" : ""} onClick={() => setMode("list")}>List</button>
+          <button className={shown === "map" ? "on" : ""} onClick={() => setMode("map")}>Map</button>
+        </div>
+      </div>
+      {shown === "list" && <OntologyTree g={g} onPick={go} />}
+      {shown === "map" && (
       <div style={{ overflowX: "auto", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel2)" }}>
         <svg viewBox={`0 0 ${W} ${Math.max(H, 120)}`} width="100%" style={{ minWidth: 620, display: "block" }} role="img" aria-label={`Connections of rev ${rev.letter}`}>
           {g.edges.map(edge)}
@@ -559,20 +566,7 @@ function OntologyTab({ obj, rev, onRev, onTab }) {
           })}
         </svg>
       </div>
-      <table className="list" style={{ marginTop: 14 }}>
-        <thead><tr><th>Rev {rev.letter}</th><th>Connected to</th></tr></thead>
-        <tbody>
-          {g.edges.map((e, i) => {
-            const a = g.nodes.find((n) => n.id === e.from), b = g.nodes.find((n) => n.id === e.to);
-            return (
-              <tr key={i} style={{ cursor: b.ref ? "pointer" : "default" }} onClick={() => go(b)}>
-                <td className="small">{a.center ? "This revision" : a.label} <span className="mute">{e.label}</span></td>
-                <td className="small"><span className="chip" style={{ borderColor: KIND[b.kind].color }}>{KIND[b.kind].label}</span> {b.label}{b.sub ? <span className="mute"> · {b.sub}</span> : null}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      )}
     </div>
   );
 }

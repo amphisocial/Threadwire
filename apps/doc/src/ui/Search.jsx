@@ -4,6 +4,7 @@ import { useApp, fmtDate, askBox } from "./common.jsx";
 import { search, parseQuery } from "../core/search.js";
 import { getClass, getWorkflow } from "../core/vault.js";
 import { escapeRegExp } from "../core/text.js";
+import { VersionRows, VersionView, revsUsing } from "./Versions.jsx";
 
 function Highlight({ text, terms }) {
   if (!text) return null;
@@ -16,6 +17,8 @@ function Highlight({ text, terms }) {
 export default function SearchPage({ initial }) {
   const { state, user, open, run, go, vault } = useApp();
   const [q, setQ] = useState(initial);
+  const [ver, setVer] = useState(null);
+  const usedIn = (ecoId) => revsUsing(state, ecoId);
   const [f, setF] = useState({});
   useEffect(() => setQ(initial), [initial]);
   // On the company vault, the words are searched in Postgres; the filters
@@ -37,7 +40,7 @@ export default function SearchPage({ initial }) {
   const active = Object.keys(f).filter((k) => k !== "props").length + Object.keys(f.props || {}).length;
 
   const saveView = async () => {
-    const name = await askBox({ title: "Save as a view", message: "It shows in the sidebar, grouped by class.", input: q ? `Search: ${q}` : "My view", ok: "Save view" });
+    const name = await askBox({ title: "Save as a view", message: "It shows in the row of lists at the top of Documents, grouped by class.", input: q ? `Search: ${q}` : "My view", ok: "Save view" });
     if (!name) return;
     const filter = { ...f, props: { ...(f.props || {}) } };
     // Free words in the query can't be kept as a filter; metadata terms can.
@@ -102,11 +105,12 @@ export default function SearchPage({ initial }) {
           {res.results.map(({ obj, snippet }) => {
             const cls = getClass(state, obj.classId);
             const cur = obj.versions[obj.versions.length - 1];
+            const lr = obj.revs && obj.revs.length ? obj.revs[obj.revs.length - 1] : null;
             return (
               <div key={obj.id} className="card" style={{ marginBottom: 10, cursor: "pointer" }} onClick={() => open(obj.id)}>
                 <div className="row between">
                   <b style={{ fontWeight: 500 }}><Highlight text={obj.title} terms={res.terms} /></b>
-                  <span className="mute small hide-sm">{cls?.name} · v{cur?.v} · {fmtDate(obj.modifiedAt)}</span>
+                  <span className="mute small hide-sm">{obj.props.p_docnumber ? obj.props.p_docnumber + " · " : ""}{cls?.name} · {lr ? "rev " + lr.letter : "v" + cur?.v} · {fmtDate(obj.modifiedAt)}</span>
                 </div>
                 {snippet && <div className="small" style={{ color: "var(--ink2)", marginTop: 6 }}><Highlight text={snippet} terms={res.terms} /></div>}
                 <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
@@ -115,11 +119,16 @@ export default function SearchPage({ initial }) {
                   {obj.workflow && (() => { const wf = getWorkflow(state, obj.workflow.id); const st = wf && wf.states.find((x) => x.id === obj.workflow.state); return st ? <span className="chip"><i style={{ background: st.color }} />{st.name}</span> : null; })()}
                   {obj.archived && <span className="chip amber">Archived</span>}
                 </div>
+                {obj.type === "eco" && usedIn(obj.id).map(({ doc, rev }) => (
+                  <span key={doc.id + rev} className="chip teal" style={{ marginTop: 8, marginRight: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); open(doc.id, "files@" + rev); }}>In {doc.props.p_docnumber || doc.title} rev {rev}</span>
+                ))}
+                {state.objectTypes.find((t) => t.id === obj.type)?.hasFiles && (obj.revs || obj.versions).length > 0 && <VersionRows obj={obj} onPick={(x) => setVer({ obj, ver: x })} />}
               </div>
             );
           })}
         </div>
       </div>
+      {ver && <VersionView obj={state.objects[ver.obj.id] || ver.obj} ver={ver.ver} onClose={() => setVer(null)} />}
     </div>
   );
 }
