@@ -33,6 +33,10 @@ jobs:
           ps -eo pid,etimes,pcpu,pmem,rss,stat,args --sort=-pcpu | head -12 | cut -c1-200
           echo "-- deploy processes"
           ps -eo pid,ppid,etimes,stat,args | grep -E 'redeploy|npm|vite|esbuild|pip|psql|git |pm2' | grep -v grep | cut -c1-200 | head -20
+          echo "-- workforce assets"
+          ls -l --time-style='+%F %T' /opt/threadwire/apps/workforce/dist/assets 2>&1 | sort -k5 -n | tail -4
+          echo "-- journal: oom or kills since boot"
+          sudo -n journalctl -k -b --no-pager 2>/dev/null | grep -iE 'out of memory|oom|killed process' | tail -5
           echo "-- recent OOM"
           sudo -n dmesg -T 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -5
           df -h / | tail -1
@@ -47,7 +51,7 @@ jobs:
             [ -d "$d/.git" ] && echo "git $d: $(git -C "$d" log -1 --format='%h %ci %s')"
           done
           echo "#SEC builds"
-          ls -l --time-style='+%F %T' /opt/threadwire/apps/*/dist/index.html /opt/threadwire/frontend/dist/index.html /var/www/threadwire/dist/index.html 2>&1
+          ls -l --time-style='+%F %T' /opt/threadwire/apps/*/dist/index.html /var/www/threadwire/dist/index.html 2>&1
           grep -o '<title>[^<]*' /opt/threadwire/apps/home/dist/index.html /var/www/threadwire/dist/index.html /opt/threadwire/frontend/dist/index.html 2>&1
           echo "#SEC pm2"
           pm2 jlist 2>/dev/null | python3 -c 'import json,sys
@@ -56,7 +60,7 @@ jobs:
           echo "#SEC nginx"
           sudo -n nginx -T 2>/dev/null | grep -E '# configuration file|server_name|listen 443|root |proxy_pass|try_files' | grep -v '^\s*#[^ ]' | head -60
           echo "#SEC local"
-          for p in 4000 4001 4002 4003; do echo "port $p: $(curl -s --max-time 5 localhost:$p/ | grep -o '<title>[^<]*' | head -1)"; done
+          for p in 4000 4001 4002 4003 4004 4005; do echo "port $p: $(curl -s --max-time 5 localhost:$p/ | grep -o '<title>[^<]*' | head -1)"; done
           echo "apex via nginx: $(curl -sk --max-time 5 -H 'Host: threadwire.ai' https://127.0.0.1/ | grep -o '<title>[^<]*' | head -1)"
           echo "apex index ref: $(curl -sk --max-time 5 -H 'Host: threadwire.ai' https://127.0.0.1/ | grep -o 'assets/index-[^"]*' | head -2 | tr '\n' ' ')"
           echo "home dist ref: $(grep -o 'assets/index-[^"]*' /opt/threadwire/apps/home/dist/index.html | head -2 | tr '\n' ' ')"
