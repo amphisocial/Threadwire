@@ -44,6 +44,10 @@ sudo chown -R ec2-user:ec2-user "$APP/apps" "$APP/package.json" "$APP/ecosystem.
 
 cd "$APP"
 export NODE_OPTIONS=--max-old-space-size=900
+# Node's io_uring file reads hang in this server's kernel: the build stops
+# with its io_uring thread stuck in the kernel and never finishes (seen on
+# Dec 20 and Jan 2). Use the ordinary thread-pool file reads instead.
+export UV_USE_IO_URING=0
 npm install --no-audit --no-fund   # workspace-aware; hoists shared deps
 
 # startOrRestart: starts services on first run, restarts them thereafter.
