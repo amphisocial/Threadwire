@@ -36,8 +36,8 @@ export async function buildDemoVault({ putBlob, now = Date.now() }) {
   const north = mk(priya, "customer", "c_customer", "Northfield Fabrication", { p_city: "Fargo, ND", p_owner: alex.id, p_status: "Active" });
   const apex = mk(sam, "supplier", "c_supplier", "Apex Steel Supply", { p_email: "orders@apexsteel.example", p_city: "Gary, IN", p_status: "Active" });
   const coastal = mk(sam, "supplier", "c_supplier", "Coastal Coatings Co.", { p_email: "quality@coastalcoatings.example", p_city: "Mobile, AL", p_status: "Active" });
-  const pPontoon = mk(alex, "project", "c_project", "Harbor Marine pontoon brackets", { p_customer: [harbor], p_owner: alex.id, p_status: "Active", p_start: d(-110), p_due: d(45) });
-  const pAxle = mk(priya, "project", "c_project", "Ridgeline axle mount redesign", { p_customer: [ridge], p_owner: priya.id, p_status: "Active", p_start: d(-40), p_due: d(70) });
+  const pPontoon = mk(alex, "project", "c_project", "Harbor Marine pontoon brackets", { p_customer: [harbor], p_owner: alex.id, p_status: "Active", p_start: d(-110), p_due: d(-2) });
+  const pAxle = mk(priya, "project", "c_project", "Ridgeline axle mount redesign", { p_customer: [ridge], p_owner: priya.id, p_status: "Active", p_start: d(-40), p_due: d(6) });
   const pBlanket = mk(alex, "project", "c_project", "Northfield 2027 blanket order", { p_customer: [north], p_owner: alex.id, p_status: "On hold", p_start: d(-20) });
 
   const doc = async (user, classId, title, files, props, extra = {}) => op(user, "createObject", { type: "document", classId, title, files: await Promise.all(files), props, ...extra }).id;

@@ -238,7 +238,7 @@ function TypeEditor({ t, onClose }) {
         <label>Plural</label><input value={v.plural || ""} onChange={(e) => setV({ ...v, plural: e.target.value })} placeholder="Equipment" />
         {!t.id && (<><label>Files</label><label className="check"><input type="checkbox" checked={!!v.hasFiles} onChange={(e) => setV({ ...v, hasFiles: e.target.checked })} /> Each one holds files</label></>)}
       </div>
-      <p className="small mute">A new type gets its own list in the sidebar. Add a property that links to it so documents can point at it.</p>
+      <p className="small mute">A new type gets its own list under Documents. Add a property that links to it so documents can point at it.</p>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
         <button className="btn g" onClick={onClose}>Cancel</button>
         <button className="btn p" onClick={async () => { await run("saveObjectType", v, "Saved."); onClose(); }}>Save</button>

@@ -475,7 +475,7 @@ function Workflow({ obj }) {
   );
 }
 
-function TransitionDialog({ obj, t, onClose }) {
+export function TransitionDialog({ obj, t, onClose }) {
   const { state, user, run } = useApp();
   const [comment, setComment] = useState("");
   const [sig, setSig] = useState("");
