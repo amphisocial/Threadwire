@@ -3891,204 +3891,360 @@ function BlockersPage() {
 }
 
 /* ---------- point-in-time delivery calendar ---------- */
+/* Drawn as a dark wall planner: orders are entries on their promise date and
+   open blockers are sticky notes stuck on the dates of the orders they hold up. */
+const CAL_CSS = `
+  .tw-cal{--c-bg:#0B0F14;--c-cell:#0F151C;--c-cell2:#0C1117;--c-line:#1D2630;--c-ink:#E8EDF2;--c-muted:#9AA7B4;--c-faint:#66727F;
+    --c-green:#3FCF8E;--c-red:#FF6B5A;--c-amber:#F5B544;--c-chip:#151D26;
+    background:var(--c-bg);color:var(--c-ink);border:1px solid var(--c-line);border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 60px -32px rgba(5,10,20,.55)}
+  .tw-cal *{box-sizing:border-box}
+  .tw-cal-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--c-line);
+    background:linear-gradient(180deg,#111820,#0B0F14)}
+  .tw-cal-title{font-weight:700;font-size:17px;letter-spacing:-.01em;margin:0 6px;min-width:170px}
+  .tw-cal-btn{all:unset;cursor:pointer;height:32px;min-width:32px;padding:0 10px;display:inline-grid;place-items:center;border-radius:8px;
+    border:1px solid var(--c-line);color:var(--c-ink);font-size:12.5px;font-weight:600;background:#121922}
+  .tw-cal-btn:hover{border-color:#33414F}
+  .tw-cal-btn:focus-visible{outline:2px solid var(--c-amber);outline-offset:1px}
+  .tw-cal-seg{display:flex;border:1px solid var(--c-line);border-radius:9px;overflow:hidden;margin-left:auto}
+  .tw-cal-seg button{all:unset;cursor:pointer;padding:7px 13px;font-size:12.5px;font-weight:600;color:var(--c-muted)}
+  .tw-cal-seg button+button{border-left:1px solid var(--c-line)}
+  .tw-cal-seg button.is-on{background:#1A232E;color:var(--c-ink);box-shadow:inset 0 -2px 0 var(--c-amber)}
+  .tw-cal-seg button:focus-visible{outline:2px solid var(--c-amber);outline-offset:-2px}
+  .tw-cal-site{font-size:12.5px;background:#121922;border:1px solid var(--c-line);border-radius:9px;padding:7px 10px;color:var(--c-ink)}
+  .tw-cal-stats{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px 14px;border-bottom:1px solid var(--c-line)}
+  .tw-cal-stat .k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-stat .v{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-top:2px}
+  .tw-cal-split{flex:1 1 220px;min-width:180px;height:8px;border-radius:99px;overflow:hidden;display:flex;background:#1A222B;align-self:center}
+  .tw-cal-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:10px 16px;font-size:11.5px;color:var(--c-muted);border-top:1px solid var(--c-line)}
+  .tw-cal-legend i{display:inline-block;vertical-align:-2px;margin-right:6px}
+  .tw-cal-scroll{overflow-x:auto}
+
+  .tw-cal-week{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));min-width:1060px;background:var(--c-line);gap:1px}
+  .tw-cal-dh{background:var(--c-cell2);padding:10px 12px 9px;display:flex;align-items:baseline;gap:8px}
+  .tw-cal-dh .dow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-dh .num{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1}
+  .tw-cal-dh.is-today .num{color:#0B0F14;background:var(--c-amber);border-radius:99px;min-width:32px;height:32px;display:inline-grid;place-items:center;font-size:17px}
+  .tw-cal-dh.is-weekend,.tw-cal-day.is-weekend{background:#0C1218}
+  .tw-cal-day{background:var(--c-cell);min-height:440px;padding:10px 9px 14px;display:flex;flex-direction:column;gap:8px}
+  .tw-cal-day.is-today{background:#121A22;box-shadow:inset 0 2px 0 var(--c-amber)}
+  .tw-cal-empty{color:#3A4652;font-size:12px;text-align:center;margin-top:16px}
+
+  .tw-cal-month{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));min-width:830px;background:var(--c-line);gap:1px}
+  .tw-cal-mh{background:var(--c-cell2);padding:9px 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-cell{background:var(--c-cell);min-height:132px;padding:7px 7px 9px;display:flex;flex-direction:column;gap:5px;position:relative}
+  .tw-cal-cell.is-out{background:#0A0E13}
+  .tw-cal-cell.is-out>*{opacity:.42}
+  .tw-cal-date{font-size:13px;font-weight:600;color:var(--c-muted);width:26px;height:26px;display:grid;place-items:center;border-radius:99px}
+  .tw-cal-cell.is-today .tw-cal-date{background:var(--c-amber);color:#0B0F14;font-weight:800}
+  .tw-cal-more{all:unset;cursor:pointer;font-size:11.5px;color:var(--c-muted);padding:1px 4px;border-radius:5px}
+  .tw-cal-more:hover{color:var(--c-ink);background:#18212B}
+
+  .tw-cal-ev{position:relative;background:var(--c-chip);border:1px solid #1F2934;border-left:3px solid var(--c-green);border-radius:7px;padding:8px 9px 8px 10px;cursor:pointer;color:var(--c-ink)}
+  .tw-cal-ev:hover{border-color:#2D3A47;border-left-color:inherit;background:#18212B}
+  .tw-cal-ev.is-blocked{border-left-color:var(--c-red)}
+  .tw-cal-ev.is-done{border-left-color:#5B6875;opacity:.75}
+  .tw-cal-ev .cust{font-weight:700;font-size:12.5px;line-height:1.25;padding-right:44px}
+  .tw-cal-ev .val{font-size:15px;font-weight:800;letter-spacing:-.01em;margin-top:2px}
+  .tw-cal-ev .meta{font-family:var(--mono);font-size:10px;color:var(--c-faint);margin-top:1px}
+  .tw-cal-ev .rev{font-family:var(--mono);font-size:9.5px;color:var(--c-amber);margin-top:3px}
+  .tw-cal-ev .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+  .tw-cal-ev .acts span{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:#1C2530;cursor:pointer}
+  .tw-cal-ev .acts span:hover{background:#26313D}
+  .tw-cal-ev .parts{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+  .tw-cal-ev .parts a,.tw-cal-ev .parts span{font-size:10px}
+  .tw-cal-mini{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;font-size:11.5px;line-height:1.2;
+    padding:4px 6px;border-radius:5px;background:var(--c-chip);border-left:3px solid var(--c-green);color:var(--c-ink)}
+  .tw-cal-mini:hover{background:#1A2430}
+  .tw-cal-mini.is-blocked{border-left-color:var(--c-red)}
+  .tw-cal-mini.is-done{border-left-color:#5B6875;opacity:.75}
+  .tw-cal-mini .c{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .tw-cal-mini .v{color:var(--c-muted);font-family:var(--mono);font-size:10.5px}
+
+  .tw-sticky{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:block;width:100%;padding:16px 11px 10px;
+    font-size:12.5px;line-height:1.3;color:#3B2A05;background:linear-gradient(160deg,#FFE58A 0%,#FFD95C 100%);
+    border-radius:2px 2px 12px 2px;box-shadow:0 10px 18px -10px rgba(0,0,0,.75),0 2px 0 rgba(0,0,0,.18);transition:transform .15s ease}
+  .tw-sticky:hover,.tw-sticky:focus-visible{transform:rotate(0deg) translateY(-2px) !important}
+  .tw-sticky:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .tw-sticky.is-open{color:#4A120A;background:linear-gradient(160deg,#FFB7A6 0%,#FF9B86 100%)}
+  .tw-sticky:before{content:"";position:absolute;top:-7px;left:50%;width:46px;height:15px;margin-left:-23px;background:rgba(255,255,255,.34);
+    transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .tw-sticky:after{content:"";position:absolute;right:0;bottom:0;width:14px;height:14px;background:linear-gradient(135deg,rgba(0,0,0,.18) 50%,var(--c-cell) 50%);border-radius:0 0 12px 0}
+  .tw-sticky .tag{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+  .tw-sticky .t{font-weight:700;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tw-sticky .f{display:flex;justify-content:space-between;gap:6px;margin-top:7px;font-size:11px;font-weight:600;opacity:.85}
+  .tw-sticky.is-small{padding:12px 8px 7px;font-size:11px}
+  .tw-sticky.is-small .t{-webkit-line-clamp:2;margin-top:1px}
+  .tw-sticky.is-small .f{margin-top:4px;font-size:10px}
+  .tw-sticky.is-small:before{width:30px;height:11px;margin-left:-15px;top:-5px}
+
+  .tw-cal-quarter{display:grid;grid-template-columns:repeat(3,minmax(250px,1fr));gap:1px;background:var(--c-line)}
+  .tw-cal-qm{background:var(--c-cell);padding:16px 16px 18px;cursor:pointer}
+  .tw-cal-qm:hover{background:#111820}
+  .tw-cal-qm:focus-visible{outline:2px solid var(--c-amber);outline-offset:-2px}
+  .tw-cal-qgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:12px}
+  .tw-cal-qgrid .h{font-size:9.5px;color:var(--c-faint);text-align:center;padding-bottom:3px}
+  .tw-cal-qd{aspect-ratio:1/1;border-radius:6px;display:grid;place-items:center;font-size:11px;color:var(--c-muted);position:relative;background:#0D1319}
+  .tw-cal-qd.is-out{visibility:hidden}
+  .tw-cal-qd.has-orders{background:rgba(63,207,142,.16);color:var(--c-ink);font-weight:700}
+  .tw-cal-qd.has-risk{background:rgba(255,107,90,.2)}
+  .tw-cal-qd .note{position:absolute;top:-2px;right:-2px;width:9px;height:9px;background:#FFD95C;transform:rotate(8deg);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .tw-cal-qd .note.is-open{background:#FF9B86}
+  @media (max-width:900px){.tw-cal-quarter{grid-template-columns:1fr}.tw-cal-seg{margin-left:0}}
+`;
+
+const stickyTilt = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 5) - 2) * 0.9; };
+
+function BlockerSticky({ b, small, onOpen }) {
+  const owner = b.assignee || "No owner yet";
+  return (
+    <button className={"tw-sticky" + (b.status === "open" ? " is-open" : "") + (small ? " is-small" : "")}
+      style={{ transform: `rotate(${stickyTilt(b.id)}deg)` }}
+      onClick={(e) => { e.stopPropagation(); onOpen(b.id); }}
+      title={`${b.title} (${owner}). Open blocker`}>
+      <div className="tag">{b.status === "open" ? "Blocker · needs an owner" : "Blocker · " + b.status}</div>
+      <div className="t">{b.title}</div>
+      <div className="f"><span>{fmtMoney(blockerValue(b))} at risk</span>{!small && <span>{owner}</span>}</div>
+    </button>
+  );
+}
+
 function DeliveryPage() {
   const { sos, blockers, openBlocker, openForm, openSO, delivSite: site, setDelivSite: setSite, delivWeek: weekStart, setDelivWeek: setWeekStart } = useData();
   const [view, setView] = useState("week");
-  const [monthRef, setMonthRef] = useState(() => new Date());
+  const [monthRef, setMonthRef] = useState(() => addDays(weekStart, 3));
 
   const filtered = site === "All" ? sos : sos.filter((s) => s.site === site);
   const daySOs = (iso) => filtered.filter((s) => effPromise(blockers, s) === iso);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const weekIsos = weekDays.map(isoOf);
-  const weekVal = filtered.filter((s) => weekIsos.includes(effPromise(blockers, s))).reduce((a, s) => a + s.value, 0);
-  const weekOrders = filtered.filter((s) => weekIsos.includes(effPromise(blockers, s)));
-  const weekAtRisk = weekOrders.filter((s) => openBlockerForSO(blockers, s.id)).length;
-
-  const Card = ({ o }) => {
-    const blk = openBlockerForSO(blockers, o.id);
-    const done = isClosedLine(o);
-    return (
-      <div className="tf-panel" onClick={() => openSO(o.id)} style={{ padding: 0, marginBottom: 8, overflow: "hidden", cursor: "pointer", border: done ? "1px solid var(--green)" : blk ? "1px solid var(--red)" : "1px solid var(--line)", background: done ? "rgba(67,194,119,.06)" : undefined }}>
-        {done ? <div style={{ height: 4, background: "var(--green)" }} /> : blk ? <div style={{ height: 4, background: "var(--red)" }} /> : null}
-        <div style={{ padding: "10px 11px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>{o.customer}</span>
-            <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
-              {blk && <span onClick={(e) => { e.stopPropagation(); openBlocker(blk.id); }} title="Open blocker" style={{ cursor: "pointer", display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: "rgba(240,86,58,.15)" }}><AlertTriangle size={13} color="var(--red)" /></span>}
-              <span onClick={(e) => { e.stopPropagation(); openForm([o.id]); }} title="Create blocker" style={{ cursor: "pointer", display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: "var(--panel2)" }}><Plus size={14} color="var(--muted)" /></span>
-            </span>
-          </div>
-          <div className="tf-disp" style={{ fontSize: 16, fontWeight: 800, margin: "3px 0 1px" }}>{fmtMoney(o.value)}</div>
-          <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)" }}>{o.so} · L{o.line} · qty {o.qty}</div>
-          {(o.revisedPromise || revisedForSO(blockers, o.id)) && <div className="tf-mono" style={{ fontSize: 9.5, color: "var(--amber)", marginTop: 2 }}>↪ revised from <span style={{ textDecoration: "line-through", opacity: 0.7 }}>{o.promise}</span> → {o.revisedPromise || revisedForSO(blockers, o.id)}</div>}
-          <div style={{ marginTop: 5, display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {o.parts.map((pn) => <PartLink key={pn} pn={pn} style={{ fontSize: 10, padding: "1px 6px", border: "1px solid var(--line2)", borderRadius: 6 }}>{pn}</PartLink>)}
-          </div>
-        </div>
-      </div>
-    );
+  // open blockers holding up any of the given orders, each once
+  const dayBlockers = (list) => {
+    const seen = new Map();
+    list.forEach((o) => blockers.forEach((b) => { if (b.status !== "closed" && b.sos.includes(o.id) && !seen.has(b.id)) seen.set(b.id, b); }));
+    return [...seen.values()];
   };
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const todayIso = isoOf(new Date());
 
-  /* committed vs blocked split for any subset */
   const splitFor = (pred) => {
     const ms = filtered.filter(pred);
     const blocked = ms.filter((s) => openBlockerForSO(blockers, s.id)).reduce((a, s) => a + s.value, 0);
     const committed = ms.reduce((a, s) => a + s.value, 0) - blocked;
-    return { committed, blocked, total: committed + blocked, count: ms.length };
+    const notes = dayBlockers(ms).length;
+    return { committed, blocked, total: committed + blocked, count: ms.length, notes };
   };
-  const splitBar = (g, b, h = 9) => (
-    <div style={{ display: "flex", height: h, borderRadius: 99, overflow: "hidden", background: "var(--bg2)" }}>
-      <div style={{ width: (g + b ? (g / (g + b)) * 100 : 0) + "%", background: "var(--green)" }} />
-      <div style={{ width: (g + b ? (b / (g + b)) * 100 : 0) + "%", background: "var(--red)" }} />
+  const sameMonth = (s, ref) => { const d = D(effPromise(blockers, s)); return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); };
+  const splitBar = (g, b) => (
+    <div className="tw-cal-split">
+      <div style={{ width: (g + b ? (g / (g + b)) * 100 : 0) + "%", background: "var(--c-green)" }} />
+      <div style={{ width: (g + b ? (b / (g + b)) * 100 : 0) + "%", background: "var(--c-red)" }} />
     </div>
   );
-  const sameMonth = (s, ref) => { const d = D(effPromise(blockers, s)); return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); };
-  const SummaryBar = ({ title, sp }) => (
-    <div className="tf-panel" style={{ padding: "14px 16px", marginBottom: 14 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 24, flexWrap: "wrap", marginBottom: 10 }}>
-        {title && <div style={{ fontWeight: 700, fontSize: 15, marginRight: "auto" }}>{title}</div>}
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>committed</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800, color: "var(--green)" }}>{fmtMoney(sp.committed)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>blocked</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800, color: "var(--red)" }}>{fmtMoney(sp.blocked)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>total</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800 }}>{fmtMoney(sp.total)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>orders</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800 }}>{sp.count}</div></div>
-      </div>
-      {splitBar(sp.committed, sp.blocked, 10)}
+  const Stats = ({ sp }) => (
+    <div className="tw-cal-stats">
+      <div className="tw-cal-stat"><div className="k">Clear to ship</div><div className="v" style={{ color: "var(--c-green)" }}>{fmtMoney(sp.committed)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Held by blockers</div><div className="v" style={{ color: "var(--c-red)" }}>{fmtMoney(sp.blocked)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Total</div><div className="v">{fmtMoney(sp.total)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Orders</div><div className="v">{sp.count}</div></div>
+      <div className="tw-cal-stat"><div className="k">Blockers</div><div className="v" style={{ color: sp.notes ? "var(--c-amber)" : "var(--c-ink)" }}>{sp.notes}</div></div>
+      {splitBar(sp.committed, sp.blocked)}
     </div>
   );
 
-  /* monthly grid */
-  const monthGrid = () => {
+  const Entry = ({ o }) => {
+    const blk = openBlockerForSO(blockers, o.id);
+    const done = isClosedLine(o);
+    const revised = o.revisedPromise || revisedForSO(blockers, o.id);
+    return (
+      <div className={"tw-cal-ev" + (done ? " is-done" : blk ? " is-blocked" : "")} onClick={() => openSO(o.id)} role="button" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter") openSO(o.id); }}>
+        <div className="acts">
+          {done && <span title="Shipped"><CheckCircle2 size={12} color="var(--c-green)" /></span>}
+          {blk && <span onClick={(e) => { e.stopPropagation(); openBlocker(blk.id); }} title="Open blocker"><AlertTriangle size={12} color="var(--c-red)" /></span>}
+          <span onClick={(e) => { e.stopPropagation(); openForm([o.id]); }} title="Create blocker"><Plus size={13} color="var(--c-muted)" /></span>
+        </div>
+        <div className="cust">{o.customer}</div>
+        <div className="val">{fmtMoney(o.value)}</div>
+        <div className="meta">{o.so} · L{o.line} · qty {o.qty}</div>
+        {revised && <div className="rev">moved from <span style={{ textDecoration: "line-through", opacity: 0.7 }}>{o.promise}</span> to {revised}</div>}
+        {o.parts.length > 0 && <div className="parts">
+          {o.parts.map((pn) => <PartLink key={pn} pn={pn} style={{ fontSize: 10, padding: "1px 6px", border: "1px solid #2A3643", borderRadius: 6, color: "var(--c-muted)" }}>{pn}</PartLink>)}
+        </div>}
+      </div>
+    );
+  };
+
+  const Legend = () => (
+    <div className="tw-cal-legend">
+      <span><i style={{ width: 10, height: 10, borderRadius: 2, background: "var(--c-green)" }} />Order, clear to ship</span>
+      <span><i style={{ width: 10, height: 10, borderRadius: 2, background: "var(--c-red)" }} />Order held by a blocker</span>
+      <span><i style={{ width: 12, height: 12, background: "#FF9B86", transform: "rotate(-4deg)" }} />Blocker with no owner yet</span>
+      <span><i style={{ width: 12, height: 12, background: "#FFD95C", transform: "rotate(3deg)" }} />Blocker with an owner</span>
+      <span style={{ marginLeft: "auto", color: "var(--c-faint)" }}>Click an order or a sticky note to open it</span>
+    </div>
+  );
+
+  /* ---- week ---- */
+  const weekView = () => (
+    <div className="tw-cal-scroll">
+      <div className="tw-cal-week">
+        {weekDays.map((dt) => {
+          const iso = isoOf(dt); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+          return (
+            <div key={"h" + iso} className={"tw-cal-dh" + (iso === todayIso ? " is-today" : "") + (wk ? " is-weekend" : "")}>
+              <span className="dow">{fmtDow(dt)}</span><span className="num">{dt.getDate()}</span>
+            </div>
+          );
+        })}
+        {weekDays.map((dt) => {
+          const iso = isoOf(dt); const list = daySOs(iso); const notes = dayBlockers(list); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+          return (
+            <div key={iso} className={"tw-cal-day" + (iso === todayIso ? " is-today" : "") + (wk ? " is-weekend" : "")}>
+              {notes.map((b) => <BlockerSticky key={b.id} b={b} onOpen={openBlocker} />)}
+              {notes.length > 0 && <div style={{ height: 2 }} />}
+              {list.map((o) => <Entry key={o.id} o={o} />)}
+              {list.length === 0 && <div className="tw-cal-empty">No orders due</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  /* ---- month ---- */
+  const monthView = () => {
     const first = new Date(monthRef.getFullYear(), monthRef.getMonth(), 1);
     const start = mondayOf(first);
     const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
-    const sp = splitFor((s) => sameMonth(s, monthRef));
     return (
-      <>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-          <button className="tf-btn tf-btn-ghost" onClick={() => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() - 1, 1))}><ChevronLeft size={15} /></button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>{monthRef.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-          <button className="tf-btn tf-btn-ghost" onClick={() => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() + 1, 1))}><ChevronRight size={15} /></button>
-        </div>
-        <SummaryBar sp={sp} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 6 }}>
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)", textAlign: "center", paddingBottom: 4 }}>{d}</div>)}
+      <div className="tw-cal-scroll">
+        <div className="tw-cal-month">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="tw-cal-mh">{d}</div>)}
           {cells.map((dt, i) => {
-            const inMonth = dt.getMonth() === monthRef.getMonth();
-            const list = daySOs(isoOf(dt));
-            const v = list.reduce((a, s) => a + s.value, 0);
-            const risk = list.some((s) => openBlockerForSO(blockers, s.id));
+            const iso = isoOf(dt); const inMonth = dt.getMonth() === monthRef.getMonth();
+            const list = daySOs(iso); const notes = dayBlockers(list);
+            const shown = list.slice(0, notes.length ? 1 : 2);
+            const toWeek = () => { setWeekStart(mondayOf(dt)); setView("week"); };
             return (
-              <div key={i} onClick={() => { if (list.length === 1) { openSO(list[0].id); } else if (list.length) { setWeekStart(mondayOf(dt)); setView("week"); } }}
-                style={{ minHeight: 64, borderRadius: 9, border: "1px solid var(--line)", background: inMonth ? "var(--panel)" : "transparent", opacity: inMonth ? 1 : 0.4, padding: 7, cursor: list.length ? "pointer" : "default" }}>
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <span className="tf-mono" style={{ fontSize: 11, color: "var(--muted)" }}>{dt.getDate()}</span>
-                  {risk && <span style={{ marginLeft: "auto", width: 7, height: 7, borderRadius: 99, background: "var(--red)" }} />}
-                </div>
-                {list.length > 0 && <>
-                  <div className="tf-mono" style={{ fontSize: 10, color: "var(--ink)", marginTop: 4 }}>{list.length} order{list.length > 1 ? "s" : ""}</div>
-                  <div className="tf-mono" style={{ fontSize: 10, color: "var(--amber)" }}>{fmtMoney(v)}</div>
-                </>}
+              <div key={i} className={"tw-cal-cell" + (inMonth ? "" : " is-out") + (iso === todayIso ? " is-today" : "")}>
+                <span className="tw-cal-date">{dt.getDate()}</span>
+                {notes[0] && <BlockerSticky b={notes[0]} small onOpen={openBlocker} />}
+                {shown.map((o) => {
+                  const blk = openBlockerForSO(blockers, o.id); const done = isClosedLine(o);
+                  return (
+                    <button key={o.id} className={"tw-cal-mini" + (done ? " is-done" : blk ? " is-blocked" : "")} onClick={() => openSO(o.id)} title={`${o.customer}, ${o.so} line ${o.line}`}>
+                      <span className="c">{o.customer}</span><span className="v">{fmtMoney(o.value)}</span>
+                    </button>
+                  );
+                })}
+                {(list.length > shown.length || notes.length > 1) && (
+                  <button className="tw-cal-more" onClick={toWeek}>
+                    {[list.length > shown.length ? `+${list.length - shown.length} more order${list.length - shown.length > 1 ? "s" : ""}` : null,
+                      notes.length > 1 ? `+${notes.length - 1} blocker${notes.length > 2 ? "s" : ""}` : null].filter(Boolean).join(", ")}
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
-      </>
+      </div>
     );
   };
 
-  /* quarterly view */
-  const quarterGrid = () => {
+  /* ---- quarter ---- */
+  const quarterView = () => {
     const y = monthRef.getFullYear();
     const qIdx = Math.floor(monthRef.getMonth() / 3);
     const qMonths = [0, 1, 2].map((k) => new Date(y, qIdx * 3 + k, 1));
-    const sp = splitFor((s) => { const d = D(effPromise(blockers, s)); return d.getFullYear() === y && Math.floor(d.getMonth() / 3) === qIdx; });
-    const goQ = (delta) => setMonthRef(new Date(y, qIdx * 3 + delta * 3, 1));
     return (
-      <>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-          <button className="tf-btn tf-btn-ghost" onClick={() => goQ(-1)}><ChevronLeft size={15} /></button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>Q{qIdx + 1} {y}</span>
-          <button className="tf-btn tf-btn-ghost" onClick={() => goQ(1)}><ChevronRight size={15} /></button>
-        </div>
-        <SummaryBar sp={sp} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14 }} className="tf-cols">
-          {qMonths.map((mref) => {
-            const ms = splitFor((s) => sameMonth(s, mref));
-            return (
-              <div key={mref.getMonth()} className="tf-panel" onClick={() => { setMonthRef(mref); setView("month"); }} style={{ padding: 16, cursor: "pointer" }}>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 15 }}>{mref.toLocaleDateString(undefined, { month: "long" })}</span>
-                  <span className="tf-disp" style={{ marginLeft: "auto", fontSize: 19, fontWeight: 800 }}>{fmtMoney(ms.total)}</span>
-                </div>
-                <div style={{ margin: "11px 0 9px" }}>{splitBar(ms.committed, ms.blocked)}</div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                  <span style={{ color: "var(--green)" }}>{fmtMoney(ms.committed)} <span className="tf-mono" style={{ fontSize: 9.5, color: "var(--faint)" }}>clear</span></span>
-                  <span style={{ color: "var(--red)" }}>{fmtMoney(ms.blocked)} <span className="tf-mono" style={{ fontSize: 9.5, color: "var(--faint)" }}>blocked</span></span>
-                </div>
-                <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)", marginTop: 8 }}>{ms.count} order{ms.count === 1 ? "" : "s"} · tap to open month</div>
+      <div className="tw-cal-quarter">
+        {qMonths.map((mref) => {
+          const ms = splitFor((s) => sameMonth(s, mref));
+          const start = mondayOf(mref);
+          const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+          const open = () => { setMonthRef(mref); setView("month"); };
+          return (
+            <div key={mref.getMonth()} className="tw-cal-qm" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: 16 }}>{mref.toLocaleDateString(undefined, { month: "long" })}</span>
+                <span style={{ marginLeft: "auto", fontSize: 19, fontWeight: 800 }}>{fmtMoney(ms.total)}</span>
               </div>
-            );
-          })}
-        </div>
-      </>
+              <div style={{ display: "flex", margin: "10px 0 6px" }}>{splitBar(ms.committed, ms.blocked)}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                <span style={{ color: "var(--c-green)" }}>{fmtMoney(ms.committed)} clear</span>
+                <span style={{ color: "var(--c-red)" }}>{fmtMoney(ms.blocked)} held</span>
+              </div>
+              <div className="tw-cal-qgrid">
+                {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="h">{d}</div>)}
+                {cells.map((dt, i) => {
+                  const inMonth = dt.getMonth() === mref.getMonth();
+                  const list = inMonth ? daySOs(isoOf(dt)) : [];
+                  const notes = dayBlockers(list);
+                  const risk = list.some((s) => openBlockerForSO(blockers, s.id));
+                  return (
+                    <div key={i} className={"tw-cal-qd" + (inMonth ? "" : " is-out") + (list.length ? " has-orders" : "") + (risk ? " has-risk" : "")}
+                      title={list.length ? `${list.length} order${list.length > 1 ? "s" : ""}${notes.length ? `, ${notes.length} blocker${notes.length > 1 ? "s" : ""}` : ""}` : undefined}>
+                      {dt.getDate()}
+                      {notes.length > 0 && <span className={"note" + (notes.some((b) => b.status === "open") ? " is-open" : "")} />}
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--c-faint)", marginTop: 12 }}>{ms.count} order{ms.count === 1 ? "" : "s"}{ms.notes ? `, ${ms.notes} blocker${ms.notes === 1 ? "" : "s"}` : ""} · open the month</div>
+            </div>
+          );
+        })}
+      </div>
     );
   };
 
+  /* ---- toolbar per view ---- */
+  let title, prev, next, sp;
+  if (view === "week") {
+    const isos = weekDays.map(isoOf);
+    title = `${fmtMD(weekStart)} – ${fmtMD(addDays(weekStart, 6))}, ${addDays(weekStart, 6).getFullYear()}`;
+    prev = () => setWeekStart(addDays(weekStart, -7)); next = () => setWeekStart(addDays(weekStart, 7));
+    sp = splitFor((s) => isos.includes(effPromise(blockers, s)));
+  } else if (view === "month") {
+    title = monthRef.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    prev = () => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() - 1, 1)); next = () => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() + 1, 1));
+    sp = splitFor((s) => sameMonth(s, monthRef));
+  } else {
+    const y = monthRef.getFullYear(); const qIdx = Math.floor(monthRef.getMonth() / 3);
+    title = `Q${qIdx + 1} ${y}`;
+    prev = () => setMonthRef(new Date(y, qIdx * 3 - 3, 1)); next = () => setMonthRef(new Date(y, qIdx * 3 + 3, 1));
+    sp = splitFor((s) => { const d = D(effPromise(blockers, s)); return d.getFullYear() === y && Math.floor(d.getMonth() / 3) === qIdx; });
+  }
+  const goToday = () => { const t = new Date(); setWeekStart(mondayOf(t)); setMonthRef(t); };
+
   return (
-    <div style={{ maxWidth: 1180, margin: "0 auto", padding: "34px 22px 70px" }}>
+    <div style={{ maxWidth: 1240, margin: "0 auto", padding: "34px 22px 70px" }}>
+      <style>{CAL_CSS}</style>
       <PageHead icon={CalendarDays} eyebrow="Manufacturing Delivery Control · Point-in-time delivery" title="Delivery calendar"
-        sub="Every sales order on a calendar by promise date. Orders with an open blocker show a red band with the revenue at risk. Create or open a blocker right from a card. Filter by site to see committed vs blocked revenue per location." />
+        sub="Every sales order on a calendar by its promise date. Open blockers are stuck on the dates of the orders they hold up, as sticky notes you can open. Orders held by a blocker have a red edge. Filter by site to see what is clear to ship and what is held." />
 
-      {/* controls */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 4 }}>
-          {[["week", "Weekly"], ["month", "Monthly"], ["quarter", "Quarterly"]].map(([k, label]) => (
-            <button key={k} onClick={() => setView(k)} className="tf-mono" style={{ padding: "7px 12px", borderRadius: 8, cursor: "pointer", fontSize: 12, border: `1px solid ${view === k ? "var(--amber)" : "var(--line)"}`, background: view === k ? "var(--panel2)" : "transparent", color: view === k ? "var(--ink)" : "var(--muted)" }}>{label}</button>
-          ))}
+      <div className="tw-cal">
+        <div className="tw-cal-bar">
+          <button className="tw-cal-btn" onClick={prev} aria-label="Previous"><ChevronLeft size={16} /></button>
+          <button className="tw-cal-btn" onClick={next} aria-label="Next"><ChevronRight size={16} /></button>
+          <button className="tw-cal-btn" onClick={goToday}>Today</button>
+          <span className="tw-cal-title">{title}</span>
+          <div className="tw-cal-seg" role="tablist" aria-label="Calendar view">
+            {[["week", "Week"], ["month", "Month"], ["quarter", "Quarter"]].map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={view === k} className={view === k ? "is-on" : ""} onClick={() => setView(k)}>{label}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+            <Building2 size={15} color="#66727F" />
+            <select className="tw-cal-site" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site">
+              <option value="All">All sites</option>
+              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 7, marginLeft: "auto" }}>
-          <Building2 size={15} color="var(--faint)" />
-          <select value={site} onChange={(e) => setSite(e.target.value)} style={{ fontFamily: "var(--mono)", fontSize: 12, background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 9, padding: "8px 10px", color: "var(--ink)" }}>
-            <option value="All">All sites</option>
-            {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
+        <Stats sp={sp} />
+        {view === "week" ? weekView() : view === "month" ? monthView() : quarterView()}
+        <Legend />
       </div>
-
-      {view === "week" ? (
-        <>
-          {/* week summary + nav */}
-          <div className="tf-panel" style={{ padding: "14px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={15} /></button>
-            <span style={{ fontWeight: 700, fontSize: 15 }}>{fmtMD(weekStart)} – {fmtMD(addDays(weekStart, 6))}, {weekStart.getFullYear()}</span>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={15} /></button>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(mondayOf(new Date()))}>Today</button>
-            <div style={{ marginLeft: "auto", display: "flex", gap: 22, flexWrap: "wrap" }}>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>week revenue forecast</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800, color: "var(--amber)" }}>{fmtMoney(weekVal)}</div></div>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>orders</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800 }}>{weekOrders.length}</div></div>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>at risk</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800, color: weekAtRisk ? "var(--red)" : "var(--green)" }}>{weekAtRisk}</div></div>
-            </div>
-          </div>
-
-          {/* 7-day grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(140px,1fr))", gap: 8, overflowX: "auto" }}>
-            {weekDays.map((dt) => {
-              const list = daySOs(isoOf(dt));
-              const isToday = isoOf(dt) === isoOf(new Date());
-              return (
-                <div key={isoOf(dt)} style={{ minWidth: 140 }}>
-                  <div style={{ textAlign: "center", padding: "7px 0", borderRadius: 9, marginBottom: 8, background: isToday ? "var(--panel2)" : "transparent", border: isToday ? "1px solid var(--amber)" : "1px solid var(--line)" }}>
-                    <div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>{fmtDow(dt)}</div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{fmtMD(dt)}</div>
-                  </div>
-                  {list.length === 0 && <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)", textAlign: "center", padding: "6px 0" }}>—</div>}
-                  {list.map((o) => <Card key={o.id} o={o} />)}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      ) : view === "month" ? monthGrid() : quarterGrid()}
     </div>
   );
 }
@@ -4281,7 +4437,9 @@ export default function App({ user }) {
   const [soLinesView, setSoLinesView] = useState(null);
   const [partView, setPartView] = useState(null);
   const [delivSite, setDelivSite] = useState("All");
-  const [delivWeek, setDelivWeek] = useState(() => mondayOf(new Date()));
+  // Sample data (signed out) is dated around late June 2026, so open the
+  // calendar on that week; signed-in members open on the current week.
+  const [delivWeek, setDelivWeek] = useState(() => mondayOf(user ? new Date() : D("2026-06-22")));
   const [events, setEvents] = useState([]);
   const logEvent = (type, detail) => setEvents((e) => [...e, { ts: new Date().toISOString(), who: ACTIVE_USER, type, detail }].slice(-60));
 

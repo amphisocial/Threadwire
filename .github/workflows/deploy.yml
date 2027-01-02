@@ -24,11 +24,11 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: "What to deploy: all, home, delivery, workforce or requirements"
+        description: "What to deploy: all, home, delivery, workforce, requirements or doc"
         required: true
         default: all
         type: choice
-        options: [all, home, delivery, workforce, requirements]
+        options: [all, home, delivery, workforce, requirements, doc]
 
 concurrency:
   group: deploy-ec2

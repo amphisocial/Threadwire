@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { login, register, verifyMfa, searchCompanies } from "../lib/api.js";
+import { login, register, verifyMfa, searchCompanies, forgotPassword } from "../lib/api.js";
 
 const wrap = {
   minHeight: "100vh", display: "grid", placeItems: "center",
@@ -116,9 +116,11 @@ function CompanyCombobox({ name, onChange }) {
 }
 
 export default function Login({ onAuthed, onCancel }) {
-  const [mode, setMode] = useState("login");      // login | register
+  const [mode, setMode] = useState("login");      // login | register | forgot
+  const [sentTo, setSentTo] = useState("");
   const [step, setStep] = useState("form");        // form | mfa
   const [f, setF] = useState({ company_legal_name: "", state_of_incorporation: "", full_name: "", email: "", password: "" });
+  const [terms, setTerms] = useState(false);
   const [mfaSetup, setMfaSetup] = useState(null);
   const [regInfo, setRegInfo] = useState(null);    // {role, joined, org}
   const [code, setCode] = useState("");
@@ -132,17 +134,18 @@ export default function Login({ onAuthed, onCancel }) {
     try {
       if (mode === "login") {
         const r = await login(f.email, f.password);
-        if (r.mfa_required) { setMfaSetup(null); setRegInfo(null); setStep("mfa"); }
+        if (r.mfa_required) { setMfaSetup(r.mfa_setup || null); setRegInfo(null); setStep("mfa"); }
         else onAuthed();
       } else {
+        if (f.password.length < 10) throw new Error("Use a password of at least 10 characters.");
         const r = await register({
           company_legal_name: f.company_legal_name,
           state_of_incorporation: f.state_of_incorporation || null,
           full_name: f.full_name || null,
-          email: f.email, password: f.password,
+          email: f.email, password: f.password, accept_terms: terms,
         });
         setMfaSetup(r.mfa_setup);
-        setRegInfo({ role: r.role, joined: r.joined, org: r.org });
+        setRegInfo({ role: r.role, joined: r.joined, pending: !!r.pending, org: r.org });
         setStep("mfa");
       }
     } catch (e) { setErr(e.message || "Something went wrong"); }
@@ -151,7 +154,10 @@ export default function Login({ onAuthed, onCancel }) {
 
   const submitCode = async () => {
     setErr(""); setBusy(true);
-    try { await verifyMfa(code); onAuthed(); }
+    try {
+      await verifyMfa(code);
+      if (regInfo && regInfo.pending) setStep("pending"); else onAuthed();
+    }
     catch (e) { setErr(e.message || "Invalid code"); }
     finally { setBusy(false); }
   };
@@ -164,6 +170,27 @@ export default function Login({ onAuthed, onCancel }) {
   );
   const fonts = <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');`}</style>;
 
+  // ------------------------ waiting for the admin's approval ----------------
+  if (step === "pending") {
+    return (
+      <div style={wrap}>{fonts}
+        <div style={card}>
+          {Brand}
+          <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 23, fontWeight: 800, margin: "0 0 8px" }}>
+            You've asked to join {regInfo?.org?.legal_name || "your company"}
+          </h1>
+          <p style={{ ...muted, fontSize: 13.5, margin: "0 0 18px", lineHeight: 1.6 }}>
+            Your account is set up. {regInfo?.org?.legal_name || "Your company"}'s Threadwire admin has been told, and you can
+            sign in once they approve you. If you started this company's account yourself, sign up with a different company name instead.
+          </p>
+          <button style={{ ...btn, width: "100%" }} onClick={() => { setStep("form"); setMode("login"); setRegInfo(null); setMfaSetup(null); setCode(""); }}>
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // -------------------------------- MFA step -------------------------------
   if (step === "mfa") {
     return (
@@ -173,7 +200,7 @@ export default function Login({ onAuthed, onCancel }) {
           {regInfo && (
             <div style={{ fontSize: 12.5, ...muted, marginBottom: 12, padding: "8px 11px", background: "#FFFFFF", border: "1px solid #DCE3EC", borderRadius: 9 }}>
               {regInfo.joined
-                ? <>Joining <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#2F6690" }}>member</b>. Your admin manages connectors.</>
+                ? <>Asking to join <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> as a <b style={{ color: "#2F6690" }}>member</b>. Finish setting up two-factor sign-in, then its admin approves you.</>
                 : <>Workspace <b style={{ color: "#15222D" }}>{regInfo.org.legal_name}</b> created — you're the <b style={{ color: "#0B7A6E" }}>admin</b>.</>}
             </div>
           )}
@@ -214,6 +241,41 @@ export default function Login({ onAuthed, onCancel }) {
     );
   }
 
+  // ------------------------------ forgot password ---------------------------
+  const sendReset = async () => {
+    setErr("");
+    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) { setErr("Enter the email you sign in with."); return; }
+    setBusy(true);
+    try { await forgotPassword(f.email.trim()); setSentTo(f.email.trim()); }
+    catch (e) { setErr(e.message || "Something went wrong"); }
+    finally { setBusy(false); }
+  };
+  if (mode === "forgot") {
+    return (
+      <div style={wrap}>{fonts}
+        <div style={card}>
+          {Brand}
+          <h1 style={{ fontFamily: "'Inter',system-ui,sans-serif", fontSize: 24, fontWeight: 800, margin: "0 0 4px" }}>Reset your password</h1>
+          {sentTo ? (
+            <p style={{ ...muted, fontSize: 13.5, margin: "0 0 20px", lineHeight: 1.55 }}>
+              If <b style={{ color: "#15222D" }}>{sentTo}</b> has a Threadwire account, a reset link is on its way. It works once and expires in 30 minutes. Check your spam folder if it doesn't arrive.
+            </p>
+          ) : (
+            <>
+              <p style={{ ...muted, fontSize: 13.5, margin: "0 0 20px", lineHeight: 1.55 }}>Enter the email you sign in with and we'll send you a link to choose a new password.</p>
+              <input style={input} type="email" placeholder="Work email" value={f.email} onChange={upd("email")} onKeyDown={(e) => e.key === "Enter" && sendReset()} autoFocus />
+              {err && <div style={{ color: "#f0563a", fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
+              <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={sendReset} disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
+            </>
+          )}
+          <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
+            <span style={{ color: "#0B7A6E", cursor: "pointer" }} onClick={() => { setErr(""); setSentTo(""); setMode("login"); }}>← Back to sign in</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // -------------------------------- form step ------------------------------
   return (
     <div style={wrap}>{fonts}
@@ -241,10 +303,25 @@ export default function Login({ onAuthed, onCancel }) {
         <input style={input} type="email" placeholder="Work email" value={f.email} onChange={upd("email")} />
         <input style={input} type="password" placeholder={mode === "login" ? "Password" : "Password (min 10 characters)"}
                value={f.password} onChange={upd("password")} onKeyDown={(e) => e.key === "Enter" && submitForm()} />
+        {mode !== "login" && f.password.length > 0 && f.password.length < 10 && (
+          <div style={{ ...muted, fontSize: 12.5, margin: "-6px 0 10px" }}>{10 - f.password.length} more character{10 - f.password.length === 1 ? "" : "s"} needed.</div>
+        )}
 
+        {mode === "login" && (
+          <div style={{ textAlign: "right", margin: "-4px 0 10px" }}>
+            <span style={{ color: "#0B7A6E", cursor: "pointer", fontSize: 12.5 }}
+                  onClick={() => { setErr(""); setSentTo(""); setMode("forgot"); }}>Forgot password?</span>
+          </div>
+        )}
+        {mode === "register" && (
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, ...muted, margin: "2px 0 12px", lineHeight: 1.45, cursor: "pointer" }}>
+            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>I agree to the <a href="https://threadwire.ai/terms" target="_blank" rel="noreferrer" style={{ color: "#0B7A6E" }}>Threadwire Terms of Service</a>.</span>
+          </label>
+        )}
         {err && <div style={{ color: "#f0563a", fontSize: 12.5, margin: "2px 0 12px" }}>{err}</div>}
 
-        <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submitForm} disabled={busy}>
+        <button style={{ ...btn, opacity: busy ? 0.7 : 1 }} onClick={submitForm} disabled={busy || (mode === "register" && !terms)}>
           {busy ? "Please wait…" : mode === "login" ? "Continue" : "Create workspace"}
         </button>
 

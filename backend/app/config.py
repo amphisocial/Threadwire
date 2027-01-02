@@ -50,6 +50,17 @@ class Settings:
         "platinum": {"label": "Platinum", "seats": 100, "rate": 24.99},
     }
 
+    # ----- Company plans (one plan per company, covers every product) ------
+    # By number of active, licensed users, each with a starting storage
+    # allowance. users=None means no user limit. Prices are not set yet, so
+    # a plan is changed by a Threadwire platform admin, not by checkout.
+    PLANS = {
+        "team":       {"label": "Team",       "min_users": 1,   "users": 25,   "storage_gb": 25},
+        "business":   {"label": "Business",   "min_users": 26,  "users": 100,  "storage_gb": 100},
+        "scale":      {"label": "Scale",      "min_users": 101, "users": 500,  "storage_gb": 500},
+        "enterprise": {"label": "Enterprise", "min_users": 501, "users": None, "storage_gb": 3072},
+    }
+
     @classmethod
     def product_price_id(cls, product: str, tier: str) -> str:
         """Resolve the per-seat Stripe price id for a product+tier from env.
@@ -68,6 +79,12 @@ class Settings:
     session_days = int(os.environ.get("SESSION_DAYS", "14"))
 
     app_base_url = os.environ.get("APP_BASE_URL", "https://threadwire.ai")
+    # Threadwire Docs, where customer portal people sign in.
+    doc_base_url = os.environ.get("DOC_BASE_URL", "https://doc.threadwire.ai")
+    # Everyone accepts these when they sign up or accept an invite. Bump the
+    # version when the terms change.
+    terms_url = os.environ.get("TERMS_URL", "https://threadwire.ai/terms")
+    terms_version = os.environ.get("TERMS_VERSION", "2026-12-28")
 
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))
@@ -87,6 +104,18 @@ class Settings:
     @property
     def s3_enabled(self) -> bool:
         return bool(self.s3_bucket)
+
+    # Private install: Threadwire running in a customer's own cloud, started by
+    # the install gateway (selfhost/gateway). The gateway checks the license and
+    # passes the products it turns on; Docs is always on when the license is good.
+    self_hosted = os.environ.get("TW_SELF_HOSTED", "") == "1"
+    licensed_products = tuple(
+        p.strip() for p in os.environ.get("TW_LICENSED_PRODUCTS", "").split(",") if p.strip())
+    # Threadwire's own server only: signs license keys for private installs.
+    # Base64 of the 32-byte Ed25519 private key. Never set it in an install.
+    license_private_key = os.environ.get("TW_LICENSE_PRIVATE_KEY", "")
+    # A private install's staff-account limit, from its license (empty = none).
+    license_max_users = int(os.environ.get("TW_LICENSE_MAX_USERS") or 0) or None
 
     contact_recipients = os.environ.get("CONTACT_RECIPIENTS", "anu@threadwire.ai,maro@threadwire.ai")
 

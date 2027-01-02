@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Redeploy for the monorepo layout (apps/{home,delivery,workforce,requirements}).
+# Redeploy for the monorepo layout (apps/{home,delivery,workforce,requirements,doc}).
 # Backend unchanged (systemd threadwire-api). Front-ends are independent app
 # folders sharing install via npm workspaces; each is served by PM2.
 #
-#   bash ~/threadwire-app/redeploy-multi.sh            # backend + all 4 apps
+#   bash ~/threadwire-app/redeploy-multi.sh            # backend + all apps
 #   bash ~/threadwire-app/redeploy-multi.sh workforce  # ONE product only
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 APP=/opt/threadwire
 ENVFILE="$APP/backend/.env"
-ONLY="${1:-all}"   # all | home | delivery | workforce | requirements
+ONLY="${1:-all}"   # all | home | delivery | workforce | requirements | doc
 
 if [ "$ONLY" = "all" ]; then
   echo "== backend =="
@@ -26,7 +26,13 @@ if [ "$ONLY" = "all" ]; then
 
   echo "== restart api =="
   sudo systemctl restart threadwire-api
-  sleep 2; echo -n "  health: "; curl -s localhost:8000/api/health; echo
+  # The API takes a few seconds to come up; wait up to 60 seconds for it.
+  echo -n "  health: "
+  for i in $(seq 1 30); do
+    if curl -sf localhost:8000/api/health; then echo; break; fi
+    if [ "$i" = 30 ]; then echo "API did not answer after 60 seconds"; exit 1; fi
+    sleep 2
+  done
 fi
 
 echo "== frontend source (apps + root workspace) =="
@@ -44,10 +50,21 @@ npm install --no-audit --no-fund   # workspace-aware; hoists shared deps
 if [ "$ONLY" = "all" ]; then
   npm run build --workspaces
   pm2 startOrRestart "$APP/ecosystem.config.js"
+elif [ "$ONLY" = "doc" ]; then
+  npm run build -w @threadwire/doc
+  pm2 startOrRestart "$APP/ecosystem.config.js" --only tw-doc,tw-doc-api
 else
   npm run build -w "@threadwire/$ONLY"
   pm2 startOrRestart "$APP/ecosystem.config.js" --only "tw-$ONLY"
 fi
 
 pm2 save
+
+# doc.threadwire.ai: adds its own nginx file once (never edits the existing
+# threadwire one) and asks certbot for its certificate once DNS points here.
+# A problem here is reported but doesn't fail the rest of the deploy.
+if [ "$ONLY" = "all" ] || [ "$ONLY" = "doc" ]; then
+  echo "== doc.threadwire.ai =="
+  bash "$SRC/deploy/setup-doc-subdomain.sh" || echo "  WARNING: doc.threadwire.ai setup didn't finish; see the lines above."
+fi
 echo "== done — hard-refresh the affected host(s) =="

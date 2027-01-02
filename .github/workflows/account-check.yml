@@ -1,0 +1,125 @@
+# Read-only check of one sign-in problem on the live server.
+#
+# Run it from the Actions tab: "Account check" > Run workflow, with the email
+# that can't get in and, if you like, the company name. It changes nothing.
+# It prints:
+#   - whether the mail settings (SMTP_*) are filled in, and whether the server
+#     can sign in to the mail server (it sends no email),
+#   - the companies whose name matches, with their admins' emails and states,
+#   - whether that email has an account, and its state (approval, two-step,
+#     active), and how many reset links it asked for in the last two days,
+#   - the API's recent log lines about password reset mail.
+# It never prints a password, a password hash, a two-step secret or a token.
+name: Account check
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Email that can't sign in"
+        required: true
+        type: string
+      company:
+        description: "Company name to look up (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          CHECK_EMAIL: ${{ inputs.email }}
+          CHECK_COMPANY: ${{ inputs.company }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ vars.EC2_USER || 'ec2-user' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: CHECK_EMAIL,CHECK_COMPANY
+          command_timeout: 5m
+          script: |
+            set -eo pipefail
+            cd /opt/threadwire/backend
+            .venv/bin/python - <<'PY'
+            import asyncio, os, smtplib, ssl
+
+            def env_file(path):
+                out = {}
+                try:
+                    for line in open(path):
+                        line = line.strip()
+                        if not line or line.startswith("#") or "=" not in line:
+                            continue
+                        k, v = line.split("=", 1)
+                        out[k.strip()] = v.strip().strip('"').strip("'")
+                except FileNotFoundError:
+                    pass
+                return out
+
+            E = env_file(".env")
+            email = (os.environ.get("CHECK_EMAIL") or "").strip()
+            company = " ".join((os.environ.get("CHECK_COMPANY") or "").lower().split())
+
+            print("== Mail settings ==")
+            host = E.get("SMTP_HOST", "") or "smtp.gmail.com (default)"
+            for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"):
+                print(f"  {k}: {'set' if E.get(k) else 'NOT SET'}")
+            print("  mail server:", host)
+            if E.get("SMTP_USER") and E.get("SMTP_PASS"):
+                try:
+                    with smtplib.SMTP(E.get("SMTP_HOST") or "smtp.gmail.com", int(E.get("SMTP_PORT") or 587), timeout=15) as s:
+                        s.starttls(context=ssl.create_default_context())
+                        s.login(E["SMTP_USER"], E["SMTP_PASS"])
+                    print("  sign-in to the mail server: OK (no email sent)")
+                except Exception as e:
+                    print("  sign-in to the mail server FAILED:", type(e).__name__, str(e)[:300])
+            else:
+                print("  mail can't be sent: SMTP_USER and SMTP_PASS must both be set in /opt/threadwire/backend/.env")
+            print("  APP_BASE_URL:", E.get("APP_BASE_URL") or "(default)")
+
+            async def main():
+                import asyncpg
+                con = await asyncpg.connect(E["DATABASE_URL"])
+                try:
+                    print("\n== Platform admins ==")
+                    for r in await con.fetch("SELECT email, is_active FROM users WHERE role = 'superadmin' ORDER BY created_at"):
+                        print(f"  {r['email']}  active={r['is_active']}")
+                    if company:
+                        print(f"\n== Companies matching '{company}' ==")
+                        words = [w for w in company.replace(",", " ").replace(".", " ").split() if w not in ("llc", "inc", "co", "ltd", "corp")]
+                        pattern = "%" + "%".join(words or [company]) + "%"
+                        orgs = await con.fetch("SELECT id, legal_name, created_at FROM organizations WHERE normalized_name ILIKE $1 ORDER BY created_at", pattern)
+                        if not orgs:
+                            print("  none")
+                        for o in orgs:
+                            n = await con.fetchval("SELECT count(*) FROM users WHERE org_id = $1", o["id"])
+                            print(f"  {o['legal_name']}  (created {o['created_at']:%Y-%m-%d}, {n} people)")
+                            for u in await con.fetch(
+                                "SELECT email, role, approval_status, is_active, mfa_enabled FROM users "
+                                "WHERE org_id = $1 AND (role IN ('org_admin','superadmin') OR approval_status = 'pending') ORDER BY created_at", o["id"]):
+                                print(f"    {u['email']}  role={u['role']} approval={u['approval_status']} active={u['is_active']} two_step={u['mfa_enabled']}")
+                    if email:
+                        print(f"\n== Account for {email} ==")
+                        u = await con.fetchrow(
+                            "SELECT u.id, u.email, u.role, u.approval_status, u.is_active, u.mfa_enabled, u.created_at, o.legal_name "
+                            "FROM users u LEFT JOIN organizations o ON o.id = u.org_id WHERE lower(u.email) = lower($1)", email)
+                        if not u:
+                            print("  no account with this email (a reset email is only sent to an existing account)")
+                        else:
+                            print(f"  company={u['legal_name']} role={u['role']} approval={u['approval_status']} active={u['is_active']} two_step={u['mfa_enabled']} created={u['created_at']:%Y-%m-%d}")
+                            n = await con.fetchval("SELECT count(*) FROM password_resets WHERE user_id = $1 AND created_at > now() - interval '2 days'", u["id"])
+                            print(f"  reset links asked for in the last 2 days: {n}")
+                finally:
+                    await con.close()
+
+            asyncio.run(main())
+            PY
+            echo
+            echo "== API log lines about reset mail (last 3 days) =="
+            sudo journalctl -u threadwire-api --since "3 days ago" --no-pager 2>/dev/null | grep -iE "password reset|SMTP" | tail -20 || true

@@ -35,6 +35,47 @@ marketing mode and still resolves products at runtime.
 | delivery     | `tw-delivery`     | 4001 | delivery.threadwire.ai        |
 | workforce    | `tw-workforce`    | 4002 | workforce.threadwire.ai       |
 | requirements | `tw-requirements` | 4003 | requirements.threadwire.ai    |
+| doc          | `tw-doc`          | 4004 | doc.threadwire.ai             |
+| doc (vault)  | `tw-doc-api`      | 8004 | doc.threadwire.ai/api/doc/ (local only) |
+
+### Threadwire Docs (doc.threadwire.ai)
+
+Added alongside the others without changing them. It brings two PM2 processes:
+`tw-doc` serves `apps/doc/dist` on 4004, and `tw-doc-api` (a small Node server,
+`apps/doc/server/doc-api.cjs`, bound to 127.0.0.1:8004). Each company's
+document records live in the main Postgres database, each part in its own
+table: structure (`doc_classes`, `doc_properties`, `doc_workflows` and their
+states and steps), records (`doc_objects`, `doc_versions`,
+`doc_version_files`, `doc_property_values`, `doc_signatures`,
+`doc_state_history`), permissions (`doc_acl_entries`), collaboration
+(`doc_comments`, `doc_assignments`, `doc_share_links` and more) and a
+hash-chained `doc_audit`. The tables come from `db/migrations/023_docs.sql`
+and `025_docs_tables.sql`; search runs on their full-text indexes. A vault
+saved by the earlier version as one JSON value in `doc_vaults.state` is copied
+into the tables the first time `tw-doc-api` starts. `tw-doc-api` reads the
+database address from `DATABASE_URL` in `backend/.env`. The uploaded files
+themselves stay on disk in `~/threadwire-doc-data/<org_id>/files/`, one file
+per checksum, and `doc_files` lists them. Sign-in reuses the main
+`threadwire-api` session cookie, so there is no second login.
+
+If the Docs tables are missing, `tw-doc-api` stops at startup with "The Docs
+tables are missing" (run the migrations, then `pm2 restart tw-doc-api`). A
+`doc`-only deploy runs no migrations, so 025 has to be in place first (an
+`all` deploy runs them). Any
+older `vault.json` left on disk is copied into Postgres once at startup and
+renamed to `vault.json.imported`.
+
+nginx gets its **own new file** (`deploy/nginx-doc.conf`, installed as
+`threadwire-doc`); the existing `threadwire` nginx file is not edited.
+`redeploy-multi.sh` runs `deploy/setup-doc-subdomain.sh` on `all` and `doc`
+deploys. It installs that file once, checks it with `nginx -t` (and removes it
+again if the check fails), reloads nginx, and runs
+`certbot --nginx -d doc.threadwire.ai` once DNS points here. Without a wildcard
+record, add `doc  A  <ec2-ip>` first.
+
+```bash
+bash ~/threadwire-app/redeploy-multi.sh doc          # rebuild + restart only Docs
+```
 
 ---
 

@@ -4,6 +4,20 @@ import AIWorkbench from "./workbench/AIWorkbench.jsx";
 import { PeggingExplorerPro, EcoImpactAnalyzerPro } from "./thread/DigitalThreadPro.jsx";
 import WorkforceIntelligence from "./workforce/WorkforceIntelligence.jsx";
 import { getQuotes, convertQuote } from "./lib/api.js";
+import { ShopFloorHero, SHOPFLOOR_CSS } from "./marketing/ShopFloor.jsx";
+import { VideoHero, LoopVideo, StoryVideo, VIDEO_CSS } from "./marketing/Video.jsx";
+import heroWebm from "./marketing/media/hero.webm";
+import heroMp4 from "./marketing/media/hero.mp4";
+import heroPoster from "./marketing/media/hero-poster.jpg";
+import lineWebm from "./marketing/media/line.webm";
+import lineMp4 from "./marketing/media/line.mp4";
+import linePoster from "./marketing/media/line-poster.jpg";
+import storyWebm from "./marketing/media/story.webm";
+import storyMp4 from "./marketing/media/story.mp4";
+import storyPoster from "./marketing/media/story-poster.jpg";
+import warehouseWebm from "./marketing/media/warehouse.webm";
+import warehouseMp4 from "./marketing/media/warehouse.mp4";
+import warehousePoster from "./marketing/media/warehouse-poster.jpg";
 import {
   LineChart, Line, XAxis, YAxis, ReferenceLine, ResponsiveContainer, Tooltip,
   AreaChart, Area, BarChart, Bar, CartesianGrid,
@@ -65,10 +79,22 @@ const PRODUCTS = {
     home: "requirements",
     entKey: "requirements_enabled",
   },
+  /* Threadwire Docs is its own app (apps/doc) at doc.threadwire.ai. It is
+     listed here only so the marketing site can link to it and show its
+     product page; it has no tabs in this app and isn't in PRODUCT_ORDER. */
+  doc: {
+    key: "doc", name: "Document Management", short: "Docs",
+    tag: "Documents & Approvals", tone: "var(--amber)", icon: FileText,
+    subdomain: "doc",
+    marketingRoute: "product-doc",
+    tabs: [],
+    home: "home",
+    entKey: "doc_enabled",
+  },
 };
 const PRODUCT_ORDER = ["workforce", "delivery", "requirements"];
 /* Products linked from the marketing site. Requirements is not advertised there. */
-const MARKETING_PRODUCT_ORDER = ["delivery", "workforce"];
+const MARKETING_PRODUCT_ORDER = ["delivery", "workforce", "doc"];
 
 /* Which product owns a given signed-in app route (for gating). */
 function productForRoute(route) {
@@ -160,6 +186,8 @@ const Styles = () => (
       --ink:#13233A; --muted:#4A5868; --faint:#7D8896;
       --inset:#EEF1F4;
       --navy:#13233A; --navy-2:#1E3350;
+      --logo-bg:#13233A; --navbg:rgba(255,255,255,.82);
+      --tag-green:#E6F2EC; --tag-red:#F8E8E9; --tag-yellow:#F7EEDD; --tag-blue:#E7EEF5; --tag-amber:#E3F1EF; --tag-muted:#EEF1F4;
       /* --amber is the historical name of the main accent: now Threadwire teal */
       --amber:#0B7A6E; --amber-d:#075E55;
       --thread:#2F6690; --thread-d:#214D6E;
@@ -205,6 +233,25 @@ const Styles = () => (
     .tf-scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
     .tf-thread-line{stroke:var(--thread);stroke-width:1.5;fill:none;stroke-dasharray:4 4}
     .tf-tag{font-family:var(--body);font-size:11.5px;font-weight:500;padding:2px 7px;border-radius:4px;border:1px solid transparent;white-space:nowrap}
+
+    /* dark theme for the marketing pages (home, product pages, ROI) */
+    .tf.tf-dark{
+      --bg:#05070A; --bg2:#0B0F14; --panel:#0C1117; --panel2:#10161E;
+      --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.18);
+      --ink:#EEF2F6; --muted:#A2ACB9; --faint:#6C7787; --inset:#0B0F14;
+      --navy:#EEF2F6; --navy-2:#FFFFFF; --logo-bg:#1FA594; --navbg:rgba(5,7,10,.62);
+      --amber:#2BC4B0; --amber-d:#1FA594; --thread:#6AA6DA; --thread-d:#4B87BC;
+      --green:#3CC47A; --red:#F0646A; --yellow:#E8B04B; --blue:#6AA6DA;
+      --tag-green:rgba(60,196,122,.14); --tag-red:rgba(240,100,106,.14); --tag-yellow:rgba(232,176,75,.14); --tag-blue:rgba(106,166,218,.14); --tag-amber:rgba(43,196,176,.14); --tag-muted:rgba(255,255,255,.07);
+      color-scheme:dark;
+    }
+    .tf-dark .tf-btn-primary{background:#EEF2F6;border-color:#EEF2F6;color:#05070A}
+    .tf-dark .tf-btn-primary:hover{background:#FFFFFF;border-color:#FFFFFF;color:#05070A}
+    .tf-dark .tf-btn-ghost,.tf-dark .tf-btn:not(.tf-btn-primary){background:transparent}
+    .tf-dark .tf-btn:hover{border-color:var(--ink)}
+    .tf-dark .tf-panel,.tf-dark .tf-tile{box-shadow:none}
+    .tf-dark .tf-tile:hover{box-shadow:none;border-color:var(--line2)}
+    .tf-dark .tf-input{background:var(--panel2)}
 
     /* nav links: readable at rest */
     .tf-nav .tf-link{color:var(--muted);font-size:14px;font-weight:500}
@@ -256,13 +303,13 @@ function StatusDot({ tone }) {
 }
 function Tag({ children, tone = "muted" }) {
   const map = {
-    green: ["#E6F2EC", "var(--green)"],
-    red: ["#F8E8E9", "var(--red)"],
-    yellow: ["#F7EEDD", "var(--yellow)"],
-    blue: ["#E7EEF5", "var(--blue)"],
-    thread: ["#E7EEF5", "var(--thread)"],
-    amber: ["#E3F1EF", "var(--amber)"],
-    muted: ["#EEF1F4", "var(--muted)"],
+    green: ["var(--tag-green)", "var(--green)"],
+    red: ["var(--tag-red)", "var(--red)"],
+    yellow: ["var(--tag-yellow)", "var(--yellow)"],
+    blue: ["var(--tag-blue)", "var(--blue)"],
+    thread: ["var(--tag-blue)", "var(--thread)"],
+    amber: ["var(--tag-amber)", "var(--amber)"],
+    muted: ["var(--tag-muted)", "var(--muted)"],
   };
   const [bg, fg] = map[tone] || map.muted;
   return <span className="tf-tag" style={{ background: bg, color: fg, borderColor: "transparent" }}>{children}</span>;
@@ -386,7 +433,7 @@ function ProductsMenu({ go, route }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-  const onProduct = (route === "product-delivery" || route === "product-workforce" || route === "product-requirements");
+  const onProduct = MARKETING_PRODUCT_ORDER.some((k) => route === PRODUCTS[k].marketingRoute);
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <span className="tf-link" onClick={() => setOpen((o) => !o)}
@@ -538,10 +585,10 @@ function TopNav({ route, go, tier, onContact, loggedIn, user, productCtx }) {
   };
 
   return (
-    <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(255,255,255,.82)", backdropFilter: "blur(10px)", borderBottom: "1px solid var(--line)" }}>
+    <div style={{ position: "sticky", top: 0, zIndex: 40, background: "var(--navbg)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderBottom: "1px solid var(--line)" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "14px 22px", display: "flex", alignItems: "center", gap: 20 }}>
         <div onClick={onLogo} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-          <div style={{ width: 30, height: 30, borderRadius: 9, background: "var(--navy)", display: "grid", placeItems: "center" }}>
+          <div style={{ width: 30, height: 30, borderRadius: 9, background: "var(--logo-bg, var(--navy))", display: "grid", placeItems: "center" }}>
             <Workflow size={17} color="#fff" strokeWidth={2.4} />
           </div>
           <div>
@@ -1057,229 +1104,295 @@ const DELIVERY_TIERS = [
   { key: "askai", label: "Ask-AI", price: "Per app", period: "", note: "Pricing on request", included: ["Plain-English questions about your jobs", "Answers point to the record behind them", "What-if questions, like moving a job two weeks"], highlight: false, cta: "Ask about pricing" },
 ];
 
+const HOME_APPS = [
+  {
+    key: "dl", icon: Truck, name: "Delivery",
+    tag: "Jobs & promise dates",
+    line: "Which jobs will be late, and why, before the customer calls.",
+    points: ["Every open job on one calendar", "The date you promised, and the date it will really be ready", "Jobs past their promise date flagged for someone to confirm"],
+    q: "Which jobs won't make their date this week?",
+    route: "product-delivery", cta: "See Delivery",
+  },
+  {
+    key: "bl", icon: AlertTriangle, name: "Blockers",
+    tag: "What's stopping a job",
+    line: "The late part, the failed check, the pending permit: every problem holding up a job, with a name on it.",
+    points: ["Each blocker tied to its job and its customer", "One owner per blocker, not a group text", "Closed blockers stay on record for the next job"],
+    q: "What's holding up job #1042, and who's on it?",
+    route: "product-delivery", cta: "See Blockers",
+  },
+  {
+    key: "fc", icon: DollarSign, name: "Forecast",
+    tag: "Cash you can bill",
+    line: "What you'll bill this month, and what's at risk if a job slips.",
+    points: ["Jobs you can count on, and the ones at risk", "The cash that moves when a promise date moves", "Built from your open jobs, not a separate spreadsheet"],
+    q: "How much can we bill by month end?",
+    route: "product-delivery", cta: "See Forecast",
+  },
+  {
+    key: "dt", icon: GitBranch, name: "Digital Thread",
+    tag: "Job history",
+    line: "Everything about a job in one place: parts, purchase orders, changes and sign-offs.",
+    points: ["Parts, purchase orders and changes linked to each job", "Which jobs a late delivery or a part change will touch", "Inspection records and sign-offs where you can find them"],
+    q: "Which open jobs are waiting on the shingle delivery?",
+    route: "product-delivery", cta: "See Digital Thread",
+  },
+  {
+    key: "wi", icon: ScrollText, name: "Work Instructions",
+    tag: "On the floor or on site",
+    line: "The right steps for the job in front of the crew today.",
+    points: ["Step-by-step instructions for each kind of job", "Kept to the current version, so nobody works from an old sheet", "A failed check becomes a blocker on the job"],
+    q: "Which steps changed since the last time we did this job?",
+    cta: "Ask about Work Instructions",
+  },
+  {
+    key: "ai", icon: MessageSquareText, name: "Ask-AI",
+    tag: "Plain-English answers",
+    line: "Ask about your business the way you'd ask your best foreman.",
+    points: ["Answers come from your jobs, parts and blockers", "Each answer points to the record behind it", "What-if questions, like moving a job two weeks"],
+    q: "If we push this job two weeks, what else moves?",
+    scroll: "ask-ai", cta: "See Ask-AI",
+  },
+];
+
+const HOME_CSS = `
+  .tw-home{background:var(--bg);color:var(--ink)}
+  .tw-wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+  .tw-eyebrow{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+  .tw-h1{font-size:clamp(40px,6.2vw,84px);font-weight:600;letter-spacing:-.035em;line-height:1.0;color:#F4F7FA;margin:18px 0 0;max-width:1000px}
+  .tw-tagline{color:var(--amber);font-size:15px;font-weight:600;margin:22px 0 30px;letter-spacing:.01em}
+  .tw-h2{font-size:clamp(30px,3.6vw,48px);font-weight:600;letter-spacing:-.03em;line-height:1.06;color:var(--ink);margin:14px 0 0}
+  .tw-lead{color:var(--muted);font-size:16px;line-height:1.65;max-width:720px;margin:18px 0 0}
+  .tw-btn{font:inherit;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;gap:10px;padding:13px 20px;border-radius:2px;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+  .tw-btn-solid{background:#F4F7FA;color:#05070A;border:1px solid #F4F7FA}
+  .tw-btn-solid:hover{background:#fff}
+  .tw-btn-line{background:transparent;color:#F4F7FA;border:1px solid rgba(255,255,255,.32)}
+  .tw-btn-line:hover{border-color:#F4F7FA}
+  .tw-btn:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+  .tw-sec{padding:120px 0 0}
+  .tw-rule{border:0;border-top:1px solid var(--line);margin:0}
+
+  .tw-statement{padding:110px 0 30px}
+  .tw-statement p{font-size:clamp(21px,2.3vw,30px);line-height:1.38;letter-spacing:-.015em;color:var(--muted);max-width:1080px;margin:0}
+  .tw-statement p b{color:var(--ink);font-weight:500}
+
+  .tw-apps{margin-top:56px;border-top:1px solid var(--line)}
+  .tw-app{display:grid;grid-template-columns:70px minmax(200px,1fr) minmax(280px,1.35fr) minmax(220px,.95fr);gap:28px;padding:34px 0;border-bottom:1px solid var(--line);position:relative;cursor:pointer;transition:background-color .2s}
+  .tw-app:before{content:"";position:absolute;left:-28px;right:-28px;top:0;bottom:0;background:linear-gradient(90deg,rgba(43,196,176,.07),rgba(43,196,176,0) 70%);opacity:0;transition:opacity .25s;pointer-events:none}
+  .tw-app:hover:before{opacity:1}
+  .tw-app:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+  .tw-app-num{font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:8px}
+  .tw-app-name{font-size:clamp(24px,2.4vw,32px);font-weight:600;letter-spacing:-.025em;color:var(--ink);display:flex;align-items:center;gap:12px}
+  .tw-app-tag{font-size:13px;color:var(--faint);margin-top:6px}
+  .tw-app-line{font-size:16px;color:var(--ink);line-height:1.5;margin:4px 0 14px}
+  .tw-app-pts{display:flex;flex-direction:column;gap:7px}
+  .tw-app-pt{display:flex;gap:10px;font-size:13.5px;color:var(--muted);line-height:1.45}
+  .tw-app-pt:before{content:"";width:12px;height:1px;background:var(--amber);flex-shrink:0;margin-top:10px}
+  .tw-app-q{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-top:4px}
+  .tw-app-qt{font-size:14px;color:var(--ink);line-height:1.45;margin:8px 0 18px}
+  .tw-app-cta{font-size:14px;font-weight:600;color:var(--amber);display:inline-flex;align-items:center;gap:8px;transition:gap .2s}
+  .tw-app:hover .tw-app-cta{gap:12px}
+
+
+  .tw-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:44px}
+  .tw-card{background:var(--bg);padding:28px 26px 30px}
+  .tw-card-name{font-size:18px;font-weight:600;color:var(--ink);margin:18px 0 8px;letter-spacing:-.01em}
+  .tw-card-d{font-size:14px;color:var(--muted);line-height:1.55}
+
+  .tw-ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center}
+  .tw-chat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0));border-radius:4px;padding:18px}
+  .tw-chat-head{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--faint);padding:2px 4px 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .tw-chat-dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber)}
+  .tw-chat-q{display:flex;gap:12px;align-items:flex-start;padding:14px 14px;border-radius:3px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:10px;font-size:14.5px;color:var(--ink);line-height:1.5}
+  .tw-chat-q:last-child{margin-bottom:0}
+  .tw-chat-q span.n{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:3px}
+
+  .tw-band{display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding:34px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .tw-band-t{font-size:19px;font-weight:600;color:var(--ink);letter-spacing:-.01em;margin-bottom:6px}
+  .tw-band-d{font-size:14.5px;color:var(--muted);line-height:1.6;max-width:820px}
+
+  .tw-marquee{overflow:hidden;border-bottom:1px solid var(--line);padding:22px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .tw-marquee-track{display:flex;gap:56px;width:max-content;animation:twMarq 38s linear infinite}
+  .tw-marquee:hover .tw-marquee-track{animation-play-state:paused}
+  .tw-marquee-item{font-size:clamp(20px,2.2vw,28px);font-weight:600;letter-spacing:-.02em;color:var(--faint);white-space:nowrap;display:flex;align-items:center;gap:56px}
+  .tw-marquee-item:after{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber);opacity:.7}
+  @keyframes twMarq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+  .tw-loop{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;margin-top:56px}
+  .tw-loop:before{content:"";position:absolute;left:8px;right:8px;top:8px;height:1px;background:linear-gradient(90deg,var(--line2),var(--amber) 50%,var(--amber) 80%,var(--line2))}
+  .tw-loop-step{position:relative;padding-top:34px}
+  .tw-loop-node{position:absolute;top:0;left:0;width:17px;height:17px;border-radius:50%;background:var(--bg);border:1px solid var(--line2)}
+  .tw-loop-step.is-hot .tw-loop-node{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 5px rgba(43,196,176,.14),0 0 20px rgba(43,196,176,.45)}
+  .tw-loop-n{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .tw-loop-t{font-size:18px;font-weight:600;color:var(--ink);margin:4px 0 8px;letter-spacing:-.01em}
+  .tw-loop-step.is-hot .tw-loop-t{color:var(--amber)}
+  .tw-loop-d{font-size:13.5px;color:var(--muted);line-height:1.5}
+
+  .tw-cta{margin-top:120px;position:relative;overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:radial-gradient(70% 120% at 85% 0%,rgba(43,196,176,.13),transparent 60%),radial-gradient(60% 120% at 10% 100%,rgba(63,127,192,.10),transparent 60%)}
+  .tw-cta-in{padding:96px 0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:48px;align-items:end}
+
+  .tw-foot{padding:56px 0 30px}
+  .tw-foot-cols{display:flex;gap:56px;flex-wrap:wrap}
+  .tw-foot-h{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:14px}
+
+  @media (max-width:980px){
+    .tw-app{grid-template-columns:50px 1fr;gap:14px 18px}
+    .tw-app > :nth-child(3),.tw-app > :nth-child(4){grid-column:2}
+    .tw-cards{grid-template-columns:1fr}
+    .tw-ask,.tw-cta-in{grid-template-columns:1fr}
+    .tw-loop{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:34px}
+    .tw-loop:before{display:none}
+    .tw-sec{padding-top:88px}
+  }
+  @media (prefers-reduced-motion: reduce){.tw-marquee-track{animation:none}}
+`;
+
 function Home({ go, onContact }) {
+  const toApps = () => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); };
+  const openApp = (p) => {
+    if (p.route) go(p.route);
+    else if (p.scroll) { const el = document.getElementById(p.scroll); el && el.scrollIntoView({ behavior: "smooth" }); }
+    else onContact();
+  };
+  const systems = ["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"];
   return (
-    <div>
-      {/* HERO */}
-      <div className="tf-grid-bg tf-fade" style={{ borderBottom: "1px solid var(--line)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "70px 22px 54px" }}>
-          <div className="tf-eyebrow" style={{ marginBottom: 18 }}>AI-accelerated apps for small companies under 100 people</div>
-          <h1 className="tf-disp" style={{ fontSize: "clamp(30px,4.8vw,56px)", fontWeight: 800, maxWidth: 960, margin: 0, lineHeight: 1.08 }}>
-            Every app your company needs. None of the enterprise maintenance.
-          </h1>
-          <p style={{ color: "var(--muted)", fontSize: 16.5, lineHeight: 1.6, maxWidth: 720, margin: "20px 0 14px" }}>
-            Threadwire is the apps themselves, on one thread: delivery, blockers, forecast, work instructions and Ask-AI for operations, plus catalogue, marketing and your website for the front office. When a part is late or a check fails, it raises the blocker, puts a name on it, moves the promise date and tells the customer. It's built for machine shops, repair shops, trailer builders, installers and print shops. You don't need an ERP or an IT team, and it's live in weeks.
-          </p>
-          <p style={{ color: "var(--amber)", fontSize: 14, fontWeight: 600, margin: "0 0 26px" }}>Blockers surfaced · Owners assigned · Customers updated</p>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <button className="tf-btn tf-btn-primary" onClick={() => { const el = document.getElementById("products"); el && el.scrollIntoView({ behavior: "smooth" }); }}>
-              See the six apps <ArrowRight size={16} />
-            </button>
-            <button className="tf-btn tf-btn-ghost" onClick={onContact}>Talk to us about your shop</button>
-          </div>
+    <div className="tw-home">
+      <style>{SHOPFLOOR_CSS + HOME_CSS + VIDEO_CSS}</style>
+
+      {/* HERO: factory floor video */}
+      <VideoHero webm={heroWebm} mp4={heroMp4} poster={heroPoster}>
+        <div className="tw-eyebrow">AI-accelerated apps for small companies under 100 people</div>
+        <h1 className="tw-h1">Every app your company needs. None of the enterprise maintenance.</h1>
+        <p className="tw-tagline">Blockers surfaced · Owners assigned · Customers updated</p>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <button className="tw-btn tw-btn-solid" onClick={toApps}>See the six apps <ArrowRight size={16} /></button>
+          <button className="tw-btn tw-btn-line" onClick={onContact}>Talk to us about your shop</button>
         </div>
+      </VideoHero>
+
+      {/* STATEMENT */}
+      <div className="tw-wrap tw-statement">
+        <p>
+          <b>Threadwire is the apps themselves, on one thread:</b> delivery, blockers, forecast, work instructions and Ask-AI for operations, plus catalogue, marketing and your website for the front office. <b>When a part is late or a check fails, it raises the blocker, puts a name on it, moves the promise date and tells the customer.</b> It's built for machine shops, repair shops, trailer builders, installers and print shops. You don't need an ERP or an IT team, and it's live in weeks.
+        </p>
       </div>
 
       {/* THE SIX APPS */}
-      <div id="products" style={{ maxWidth: 1180, margin: "0 auto", padding: "54px 22px 0" }}>
-        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>The apps</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 6px" }}>Six apps. Start with the one that costs you the most.</h2>
-        <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 26px", maxWidth: 720 }}>
-          Each app is priced on its own. Start with one and add others later. They all share the same jobs, parts, customers and crews, so nothing gets entered twice.
-        </p>
-
-        <div className="tf-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginBottom: 20 }}>
-          {[
-            {
-              key: "dl", icon: Truck, tone: "var(--amber)", name: "Delivery",
-              tag: "Jobs & promise dates",
-              line: "Which jobs will be late, and why, before the customer calls.",
-              points: ["Every open job on one calendar", "The date you promised, and the date it will really be ready", "Jobs past their promise date flagged for someone to confirm"],
-              q: "Which jobs won't make their date this week?",
-              route: "product-delivery", cta: "See Delivery",
-            },
-            {
-              key: "bl", icon: AlertTriangle, tone: "var(--red)", name: "Blockers",
-              tag: "What's stopping a job",
-              line: "The late part, the failed check, the pending permit: every problem holding up a job, with a name on it.",
-              points: ["Each blocker tied to its job and its customer", "One owner per blocker, not a group text", "Closed blockers stay on record for the next job"],
-              q: "What's holding up job #1042, and who's on it?",
-              route: "product-delivery", cta: "See Blockers",
-            },
-            {
-              key: "fc", icon: DollarSign, tone: "var(--thread)", name: "Forecast",
-              tag: "Cash you can bill",
-              line: "What you'll bill this month, and what's at risk if a job slips.",
-              points: ["Jobs you can count on, and the ones at risk", "The cash that moves when a promise date moves", "Built from your open jobs, not a separate spreadsheet"],
-              q: "How much can we bill by month end?",
-              route: "product-delivery", cta: "See Forecast",
-            },
-            {
-              key: "dt", icon: GitBranch, tone: "var(--blue)", name: "Digital Thread",
-              tag: "Job history",
-              line: "Everything about a job in one place: parts, purchase orders, changes and sign-offs.",
-              points: ["Parts, purchase orders and changes linked to each job", "Which jobs a late delivery or a part change will touch", "Inspection records and sign-offs where you can find them"],
-              q: "Which open jobs are waiting on the shingle delivery?",
-              route: "product-delivery", cta: "See Digital Thread",
-            },
-            {
-              key: "wi", icon: ScrollText, tone: "var(--amber)", name: "Work Instructions",
-              tag: "On the floor or on site",
-              line: "The right steps for the job in front of the crew today.",
-              points: ["Step-by-step instructions for each kind of job", "Kept to the current version, so nobody works from an old sheet", "A failed check becomes a blocker on the job"],
-              q: "Which steps changed since the last time we did this job?",
-              cta: "Ask about Work Instructions",
-            },
-            {
-              key: "ai", icon: MessageSquareText, tone: "var(--thread)", name: "Ask-AI",
-              tag: "Plain-English answers",
-              line: "Ask about your business the way you'd ask your best foreman.",
-              points: ["Answers come from your jobs, parts and blockers", "Each answer points to the record behind it", "What-if questions, like moving a job two weeks"],
-              q: "If we push this job two weeks, what else moves?",
-              scroll: "ask-ai", cta: "See Ask-AI",
-            },
-          ].map((p) => (
-            <div key={p.key} className="tf-tile" style={{ padding: 22, display: "flex", flexDirection: "column" }}>
-              <div className="tf-tile-glow" style={{ background: p.tone }} />
-              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 8, background: "var(--bg2)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                  <p.icon size={20} color="var(--navy)" strokeWidth={1.75} />
-                </div>
-                <div>
-                  <div className="tf-disp" style={{ fontSize: 18, fontWeight: 700 }}>{p.name}</div>
-                  <div style={{ fontSize: 13, color: "var(--faint)" }}>{p.tag}</div>
-                </div>
+      <div id="products" className="tw-wrap tw-sec">
+        <div className="tw-eyebrow">The apps</div>
+        <h2 className="tw-h2">Six apps. Start with the one that costs you the most.</h2>
+        <p className="tw-lead">Each app is priced on its own. Start with one and add others later. They all share the same jobs, parts, customers and crews, so nothing gets entered twice.</p>
+        <div className="tw-apps">
+          {HOME_APPS.map((p, i) => (
+            <div key={p.key} className="tw-app" role="button" tabIndex={0} onClick={() => openApp(p)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openApp(p); } }}>
+              <div className="tw-app-num">/0.{i + 1}</div>
+              <div>
+                <div className="tw-app-name"><p.icon size={22} color="var(--amber)" strokeWidth={1.6} />{p.name}</div>
+                <div className="tw-app-tag">{p.tag}</div>
               </div>
-              <p style={{ fontSize: 14, color: "var(--ink)", lineHeight: 1.5, margin: "0 0 14px", fontWeight: 500 }}>{p.line}</p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                {p.points.map((pt) => (
-                  <div key={pt} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--muted)", lineHeight: 1.4 }}>
-                    <CheckCircle2 size={14} color="var(--amber)" style={{ flexShrink: 0, marginTop: 1 }} /> {pt}
-                  </div>
-                ))}
+              <div>
+                <div className="tw-app-line">{p.line}</div>
+                <div className="tw-app-pts">{p.points.map((pt) => <div key={pt} className="tw-app-pt">{pt}</div>)}</div>
               </div>
-              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--faint)", marginBottom: 4 }}>Answers</div>
-                <div style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45 }}>"{p.q}"</div>
+              <div>
+                <div className="tw-app-q">Answers</div>
+                <div className="tw-app-qt">"{p.q}"</div>
+                <span className="tw-app-cta">{p.cta} <ArrowRight size={15} /></span>
               </div>
-              <button className="tf-btn tf-btn-ghost tf-tile-arrow" style={{ marginTop: "auto", justifyContent: "center" }} onClick={() => { if (p.route) go(p.route); else if (p.scroll) { const el = document.getElementById(p.scroll); el && el.scrollIntoView({ behavior: "smooth" }); } else onContact(); }}>
-                {p.cta} <ArrowRight size={15} />
-              </button>
             </div>
           ))}
         </div>
+      </div>
 
-        {/* SAME THREAD — FRONT OFFICE */}
-        <div className="tf-panel" style={{ padding: "22px 24px", marginBottom: 20 }}>
-          <div className="tf-eyebrow" style={{ marginBottom: 6 }}>Same thread. Front office too.</div>
-          <h3 className="tf-disp" style={{ fontSize: 21, fontWeight: 800, margin: "0 0 6px" }}>Your catalogue, marketing and website run on the same jobs and products</h3>
-          <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 16px", maxWidth: 760 }}>
-            No more spreadsheet exports between a separate CRM, catalogue and website. When operations changes, the front office sees it.
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
-            {[
-              { icon: FileText, name: "Product Catalogue", d: "Spec sheets built from your current product data, so the sheet matches what you build." },
-              { icon: Send, name: "Marketing", d: "Pick a group of customers from your order history and get a campaign drafted for you to review." },
-              { icon: Link2, name: "Website", d: "The availability your website shows matches what operations can actually deliver." },
-            ].map((f) => (
-              <div key={f.name} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
-                <f.icon size={16} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 3 }}>{f.name}</div>
-                  <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.45 }}>{f.d}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* SHOP FLOORS IN 3D */}
+      <ShopFloorHero className="tw-stage">
+        <div className="tw-eyebrow">One thread. Every shop floor.</div>
+        <h2 className="tw-h2" style={{ maxWidth: 900 }}>It's built for machine shops, repair shops, trailer builders, installers and print shops.</h2>
+      </ShopFloorHero>
 
-        {/* THREAD — THE WHAT-IF ASSISTANT */}
-        <div id="ask-ai" className="tf-panel" style={{ padding: 0, marginBottom: 20, overflow: "hidden", border: "1px solid var(--line2)" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(280px,1.05fr)", gap: 0 }}>
-            <div style={{ padding: "26px 26px 24px", background: "var(--panel2)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 12 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 11, background: "var(--bg2)", border: "1px solid var(--thread)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                  <MessageSquareText size={20} color="var(--thread)" />
-                </div>
-                <div className="tf-mono" style={{ fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--thread)" }}>Ask-AI</div>
-              </div>
-              <h2 className="tf-disp" style={{ fontSize: 24, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.15 }}>Ask what happens if a job moves</h2>
-              <p style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>
-                Ask-AI works inside every app. It reads the same jobs, blockers, parts and customers you see, so its answers use your numbers instead of general advice. Ask a what-if and it gives you options, what each one changes and what it costs.
-              </p>
-              <p className="tf-mono" style={{ color: "var(--faint)", fontSize: 11.5, lineHeight: 1.55, margin: 0 }}>
-                Explicit trade-offs. Cited, not guessed. Every answer points to the job, blocker or person behind it.
-              </p>
+      {/* SAME THREAD — FRONT OFFICE */}
+      <div className="tw-wrap tw-sec">
+        <div className="tw-eyebrow">Same thread. Front office too.</div>
+        <h2 className="tw-h2" style={{ maxWidth: 900 }}>Your catalogue, marketing and website run on the same jobs and products</h2>
+        <p className="tw-lead">No more spreadsheet exports between a separate CRM, catalogue and website. When operations changes, the front office sees it.</p>
+        <div className="tw-cards">
+          {[
+            { icon: FileText, name: "Product Catalogue", d: "Spec sheets built from your current product data, so the sheet matches what you build." },
+            { icon: Send, name: "Marketing", d: "Pick a group of customers from your order history and get a campaign drafted for you to review." },
+            { icon: Link2, name: "Website", d: "The availability your website shows matches what operations can actually deliver." },
+          ].map((f) => (
+            <div key={f.name} className="tw-card">
+              <f.icon size={22} color="var(--thread)" strokeWidth={1.6} />
+              <div className="tw-card-name">{f.name}</div>
+              <div className="tw-card-d">{f.d}</div>
             </div>
-            <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
-              {[
-                "The torque check failed at the axle station. What are my options, and which one keeps Friday?",
-                "The permit on install #64 is still pending. Where should the crew go tomorrow?",
-                "If we push this job two weeks, how much billing moves, and which customers need to hear?",
-              ].map((ex) => (
-                <div key={ex} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "11px 13px", borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--line)" }}>
-                  <MessageSquareText size={14} color="var(--thread)" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.45 }}>{ex}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* bundle / separate */}
-        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", background: "var(--panel2)" }}>
-          <Boxes size={18} color="var(--amber)" style={{ flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Buy one app, or several</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, jobs and parts, so a late part, a failed check and the cash behind them all show up against the same job.</div>
-          </div>
-          <button className="tf-btn" onClick={onContact} style={{ flexShrink: 0 }}>Ask about pricing <ArrowRight size={15} /></button>
+          ))}
         </div>
       </div>
 
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 22px 0" }}>
-
-        {/* WORKS WITH WHAT YOU HAVE */}
-        <div className="tf-panel" style={{ padding: "18px 22px", marginBottom: 48, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", borderColor: "var(--line2)", background: "var(--panel2)" }}>
-          <Plug size={18} color="var(--thread)" style={{ flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>Works with what you have, even if that's a spreadsheet</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>You don't need an ERP, or a separate CRM, catalogue and website that never agree. Most small companies run on QuickBooks, a scheduling spreadsheet and a whiteboard. Threadwire reads what you have, keeps your jobs, parts, products and customers on one thread, and is set up in the first week. If you do run a shop system, it reads that too.</div>
+      {/* ASK-AI */}
+      <div id="ask-ai" className="tw-wrap tw-sec">
+        <div className="tw-ask">
+          <div>
+            <div className="tw-eyebrow">Ask-AI</div>
+            <h2 className="tw-h2">Ask what happens if a job moves</h2>
+            <p className="tw-lead">Ask-AI works inside every app. It reads the same jobs, blockers, parts and customers you see, so its answers use your numbers instead of general advice. Ask a what-if and it gives you options, what each one changes and what it costs.</p>
+            <p style={{ color: "var(--faint)", fontSize: 14, lineHeight: 1.6, margin: "18px 0 0" }}>Explicit trade-offs. Cited, not guessed. Every answer points to the job, blocker or person behind it.</p>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {["QuickBooks", "JobBOSS", "ProShop", "Epicor Kinetic", "Fishbowl", "Spreadsheets"].map((n) => (
-              <span key={n} className="tf-chip">{n}</span>
+          <div className="tw-chat">
+            <div className="tw-chat-head"><span className="tw-chat-dot" /> Ask-AI</div>
+            {[
+              "The torque check failed at the axle station. What are my options, and which one keeps Friday?",
+              "The permit on install #64 is still pending. Where should the crew go tomorrow?",
+              "If we push this job two weeks, how much billing moves, and which customers need to hear?",
+            ].map((ex, i) => (
+              <div key={ex} className="tw-chat-q"><span className="n">0{i + 1}</span><span>{ex}</span></div>
             ))}
           </div>
         </div>
+      </div>
 
-        {/* PER-PRODUCT PRICING POINTER (whole-platform pricing removed) */}
-        <div style={{ marginBottom: 60 }}>
-          <div className="tf-eyebrow" style={{ marginBottom: 10 }}>Pricing</div>
-          <h2 className="tf-disp" style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Priced per app</h2>
-          <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 24px", maxWidth: 680 }}>
-            Each app has its own price, so you pay for the problems you have. Tell us what's going wrong in your business and we'll say which app to start with.
-          </p>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <button className="tf-btn tf-btn-primary" onClick={onContact}>Ask about pricing <ArrowRight size={14} /></button>
-            <button className="tf-btn" onClick={() => go("product-delivery")}>See pricing by app <ArrowRight size={14} /></button>
+      {/* BUY ONE APP / WORKS WITH WHAT YOU HAVE */}
+      <div className="tw-wrap tw-sec">
+        <div className="tw-band">
+          <Boxes size={22} color="var(--amber)" strokeWidth={1.6} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 280 }}>
+            <div className="tw-band-t">Buy one app, or several</div>
+            <div className="tw-band-d">Each app is priced on its own. Start with the one that fixes your worst problem and add others later. Run more than one and they share the same customers, jobs and parts, so a late part, a failed check and the cash behind them all show up against the same job.</div>
+          </div>
+          <button className="tw-btn tw-btn-line" onClick={onContact} style={{ flexShrink: 0 }}>Ask about pricing <ArrowRight size={15} /></button>
+        </div>
+        <div className="tw-band" style={{ borderTop: 0, borderBottom: 0, paddingBottom: 26 }}>
+          <Plug size={22} color="var(--thread)" strokeWidth={1.6} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 280 }}>
+            <div className="tw-band-t">Works with what you have, even if that's a spreadsheet</div>
+            <div className="tw-band-d">You don't need an ERP, or a separate CRM, catalogue and website that never agree. Most small companies run on QuickBooks, a scheduling spreadsheet and a whiteboard. Threadwire reads what you have, keeps your jobs, parts, products and customers on one thread, and is set up in the first week. If you do run a shop system, it reads that too.</div>
           </div>
         </div>
-
+      </div>
+      <div className="tw-marquee" style={{ borderTop: "1px solid var(--line)" }} aria-label={"Works with " + systems.join(", ")}>
+        <div className="tw-marquee-track" aria-hidden="true">
+          {[...systems, ...systems, ...systems, ...systems].map((n, i) => <span key={i} className="tw-marquee-item">{n}</span>)}
+        </div>
       </div>
 
       {/* THE GAP + THE LOOP */}
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 22px 0" }}>
-        <div className="tf-eyebrow" style={{ marginBottom: 8 }}>Why not another dashboard</div>
-        <h2 className="tf-disp" style={{ fontSize: 30, fontWeight: 800, margin: "0 0 10px", maxWidth: 820 }}>A report tells you a job is late. Threadwire tells you why, puts a name on the fix and tells the customer.</h2>
-        <p style={{ color: "var(--muted)", fontSize: 15, lineHeight: 1.65, margin: "0 0 8px", maxWidth: 760 }}>
+      <div className="tw-wrap tw-sec">
+        <div className="tw-gap">
+        <div>
+        <div className="tw-eyebrow">Why not another dashboard</div>
+        <h2 className="tw-h2" style={{ maxWidth: 1000 }}>A report tells you a job is late. Threadwire tells you why, puts a name on the fix and tells the customer.</h2>
+        <p className="tw-lead" style={{ maxWidth: 780 }}>
           Most small companies run on QuickBooks, a few spreadsheets, group texts and one person who knows where every job stands. When that person is out, nobody can say what's about to slip, and the customer finds out last. Threadwire keeps that picture current for everyone and turns each problem into a task with an owner.
         </p>
-        <p style={{ color: "var(--faint)", fontSize: 14, lineHeight: 1.6, margin: "0 0 26px", maxWidth: 760 }}>
-          For example, when a brake part is delayed by the supplier, Threadwire raises a blocker on the job, <b style={{ color: "var(--amber)" }}>moves the promise date and tells the customer</b> the car will be ready Thursday, and someone on the team owns the recovery.
+        <p style={{ color: "var(--faint)", fontSize: 15, lineHeight: 1.6, margin: "14px 0 0", maxWidth: 780 }}>
+          For example, when a brake part is delayed by the supplier, Threadwire raises a blocker on the job, <b style={{ color: "var(--amber)", fontWeight: 600 }}>moves the promise date and tells the customer</b> the car will be ready Thursday, and someone on the team owns the recovery.
         </p>
-
-        <div className="tf-panel" style={{ padding: "20px 22px", marginBottom: 6, display: "flex", gap: 10, alignItems: "stretch", flexWrap: "wrap" }}>
+        </div>
+        <StoryVideo webm={storyWebm} mp4={storyMp4} poster={storyPoster} label="A 30-second video: a late part at a repair shop, a failed torque check, a delayed shingle delivery and a failed print, each raised as a blocker, owned and sent to the customer" />
+        </div>
+        <div className="tw-loop">
           {[
             { n: "Connect", d: "Read jobs, parts and customers from QuickBooks, spreadsheets or your shop system" },
             { n: "Link", d: "Tie each job to its parts, crew and problems" },
@@ -1287,60 +1400,69 @@ function Home({ go, onContact }) {
             { n: "Suggest", d: "Offer options, like moving the crew to the next ready site", hot: true },
             { n: "Assign", d: "Put a name on each fix and track it", hot: true },
             { n: "Update", d: "Tell the customer the new date" },
-          ].map((s, i, arr) => (
-            <React.Fragment key={s.n}>
-              <div style={{ flex: "1 1 150px", minWidth: 140 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 6 }}>
-                  <span className="tf-mono" style={{ width: 20, height: 20, borderRadius: 99, display: "grid", placeItems: "center", fontSize: 11, background: s.hot ? "var(--amber)" : "var(--bg2)", color: s.hot ? "#fff" : "var(--faint)", border: s.hot ? "none" : "1px solid var(--line2)", flexShrink: 0 }}>{i + 1}</span>
-                  <span className="tf-disp" style={{ fontSize: 14.5, fontWeight: 800, color: s.hot ? "var(--amber)" : "var(--ink)" }}>{s.n}</span>
-                </div>
-                <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45 }}>{s.d}</div>
-              </div>
-              {i < arr.length - 1 && <ArrowRight size={15} color="var(--line2)" style={{ alignSelf: "center", flexShrink: 0 }} />}
-            </React.Fragment>
+          ].map((s, i) => (
+            <div key={s.n} className={"tw-loop-step" + (s.hot ? " is-hot" : "")}>
+              <span className="tw-loop-node" />
+              <div className="tw-loop-n">/0.{i + 1}</div>
+              <div className="tw-loop-t">{s.n}</div>
+              <div className="tw-loop-d">{s.d}</div>
+            </div>
           ))}
         </div>
-        <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", marginBottom: 4 }}>Insight, then an owner, then action. Nothing is fixed until someone owns it.</div>
+        <div style={{ fontSize: 13, color: "var(--faint)", marginTop: 34 }}>Insight, then an owner, then action. Nothing is fixed until someone owns it.</div>
+      </div>
+
+      {/* PRICING */}
+      <div className="tw-cta has-video">
+        <LoopVideo webm={lineWebm} mp4={lineMp4} poster={linePoster} className="tw-cta-video" />
+        <div className="tw-cta-shade" aria-hidden="true" />
+        <div className="tw-wrap tw-cta-in">
+          <div>
+            <div className="tw-eyebrow">Pricing</div>
+            <h2 className="tw-h2" style={{ fontSize: "clamp(36px,5vw,68px)" }}>Priced per app</h2>
+            <p className="tw-lead">Each app has its own price, so you pay for the problems you have. Tell us what's going wrong in your business and we'll say which app to start with.</p>
+          </div>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <button className="tw-btn tw-btn-solid" onClick={onContact}>Ask about pricing <ArrowRight size={15} /></button>
+            <button className="tw-btn tw-btn-line" onClick={() => go("product-delivery")}>See pricing by app <ArrowRight size={15} /></button>
+          </div>
+        </div>
       </div>
 
       {/* FOOTER */}
-      <div style={{ borderTop: "1px solid var(--line)", background: "var(--bg2)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 22px", display: "flex", alignItems: "flex-start", gap: 40, flexWrap: "wrap" }}>
-          <div style={{ flex: "0 0 220px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: "var(--navy)", display: "grid", placeItems: "center" }}>
+      <div className="tw-wrap tw-foot">
+        <div style={{ display: "flex", gap: 56, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <div style={{ flex: "0 0 240px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 6, background: "var(--logo-bg, var(--navy))", display: "grid", placeItems: "center" }}>
                 <Workflow size={15} color="#fff" strokeWidth={2.4} />
               </div>
-              <span className="tf-disp" style={{ fontWeight: 800, fontSize: 17 }}>{BRAND}</span>
+              <span style={{ fontWeight: 600, fontSize: 17, letterSpacing: "-.01em" }}>{BRAND}</span>
             </div>
-            <div className="tf-mono" style={{ fontSize: 11, color: "var(--faint)", lineHeight: 1.6 }}>
-              One thread.<br />Every shop floor.
-            </div>
+            <div style={{ fontSize: 13, color: "var(--faint)", lineHeight: 1.6 }}>One thread.<br />Every shop floor.</div>
           </div>
-          <div style={{ display: "flex", gap: 40, flexWrap: "wrap", flex: 1 }}>
+          <div className="tw-foot-cols" style={{ flex: 1 }}>
             {[
               { heading: "Products", links: [["Delivery Intelligence", "product-delivery"]] },
               { heading: "Company", links: [["ROI Calculator", "roi"], ["Case studies", "@case-studies"]] },
               { heading: "Contact", links: [["Get in touch", null]] },
             ].map((col) => (
               <div key={col.heading}>
-                <div className="tf-eyebrow" style={{ marginBottom: 12 }}>{col.heading}</div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="tw-foot-h">{col.heading}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                   {col.links.map(([label, route]) => (
                     <span key={label}
                       onClick={route && route.startsWith("@") ? () => { window.location.href = "/" + route.slice(1); }
                         : route ? () => go(route) : label === "Get in touch" ? onContact : undefined}
-                      style={{ fontSize: 13, color: "var(--muted)", cursor: (route || label === "Get in touch") ? "pointer" : "default" }}
-                      className={(route || label === "Get in touch") ? "tf-link" : ""}>{label}</span>
+                      style={{ fontSize: 14, color: "var(--muted)", cursor: "pointer" }}
+                      className="tf-link">{label}</span>
                   ))}
                 </div>
               </div>
             ))}
           </div>
         </div>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "16px 22px 20px", display: "flex", gap: 12, alignItems: "center", borderTop: "1px solid var(--line)" }}>
-          <span className="tf-mono" style={{ fontSize: 11, color: "var(--faint)" }}>© 2026 Threadwire · threadwire.ai</span>
-        </div>
+        <div style={{ marginTop: 44, paddingTop: 18, borderTop: "1px solid var(--line)", fontSize: 12.5, color: "var(--faint)" }}>© 2026 Threadwire · threadwire.ai</div>
       </div>
     </div>
   );
@@ -1449,15 +1571,82 @@ const PRODUCT_CONTENT = {
   },
 };
 
+PRODUCT_CONTENT.doc = {
+  eyebrow: "Product · Document Management",
+  hero: "Find any document by what it is, not the folder someone saved it in.",
+  sub: "Threadwire Docs keeps your quotes, drawings, contracts, certificates and work instructions in one place, tagged by customer, job and type. Versions, approvals and who can see what are built in, and you can ask it questions in plain English.",
+  why: {
+    problem: "The right file is always in someone else's folder.",
+    body: "Small companies keep documents across shared drives, email attachments and desktops. The latest drawing, the signed quote or the expiring certificate takes a search through three places and a phone call, and nobody is sure which copy is current.",
+    points: [
+      ["Tagged by customer, job and type", "Each document carries what it is, so the same file shows up under its customer, its job and its type without copies."],
+      ["One current version", "Check out to edit, check back in, and keep every earlier version with who changed what and when."],
+      ["Approvals with sign-off", "Route a document for review and approval, with a typed e-signature and the reason recorded."],
+      ["Who can see what", "Set access by person or group, keep HR and finance files private, and share a single file by link when you need to."],
+    ],
+  },
+  assistant: {
+    name: "Thread — for Docs",
+    body: "The assistant reads only the documents you're allowed to open, answers from them and links to the file behind each answer. It also suggests the customer, job and type when you upload something new.",
+    examples: [
+      "What are the payment terms in our contract with Northwind?",
+      "Which supplier certificates expire in the next 60 days?",
+      "Show me the latest approved drawing for job 2417.",
+    ],
+  },
+  workflows: [
+    ["Filing new documents", "Reads each upload, suggests its customer, job, type and key dates, and warns you if the same file is already stored."],
+    ["Review and approval", "Moves a document through draft, review and approved, assigns the next person and records each signature."],
+    ["Expiry and review reminders", "Watches contract end dates, certificate expiries and review dates and puts them in front of the owner."],
+    ["Retention and legal hold", "Flags documents that have reached their retention date and keeps anything on legal hold from being deleted."],
+  ],
+  pricing: "contact",
+};
+
+// Product pages that open on a background video
+const PRODUCT_VIDEO = {
+  delivery: { webm: warehouseWebm, mp4: warehouseMp4, poster: warehousePoster },
+};
+
+const PRODUCT_VIDEO_CSS = `
+  .tw-pvhero{position:relative;overflow:hidden;isolation:isolate;background:#05070A}
+  .tw-pvhero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;filter:saturate(.75) contrast(1.05) brightness(.55)}
+  .tw-pvhero-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(90deg,rgba(5,7,10,.94) 0%,rgba(5,7,10,.72) 46%,rgba(5,7,10,.25) 100%),linear-gradient(to top,rgba(5,7,10,.9),rgba(5,7,10,0) 40%)}
+  .tw-pvhero-pause{all:unset;cursor:pointer;position:absolute;right:22px;bottom:22px;width:34px;height:34px;display:grid;place-items:center;
+    border:1px solid rgba(255,255,255,.22);border-radius:50%;color:#EEF2F6;background:rgba(5,7,10,.35)}
+  .tw-pvhero-pause:focus-visible{outline:2px solid var(--thread);outline-offset:2px}
+`;
+
 function ProductPage({ productKey, go, onContact }) {
   const p = PRODUCTS[productKey];
   const c = PRODUCT_CONTENT[productKey];
   const Icon = p.icon;
+  const video = PRODUCT_VIDEO[productKey];
+  const [videoPaused, setVideoPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    setReducedMotion(!!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
   return (
     <div>
       {/* HERO */}
-      <div className="tf-grid-bg tf-fade" style={{ borderBottom: "1px solid var(--line)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 22px 44px" }}>
+      <div className={video ? "tw-pvhero" : "tf-grid-bg tf-fade"} style={{ borderBottom: "1px solid var(--line)" }}>
+        {video && (
+          <>
+            <style>{PRODUCT_VIDEO_CSS}</style>
+            <LoopVideo webm={video.webm} mp4={video.mp4} poster={video.poster} className="tw-pvhero-video" rate={0.85} paused={videoPaused} />
+            <div className="tw-pvhero-shade" aria-hidden="true" />
+            {!reducedMotion && (
+              <button className="tw-pvhero-pause" onClick={() => setVideoPaused((v) => !v)} aria-label={videoPaused ? "Play the background video" : "Pause the background video"}>
+                {videoPaused
+                  ? <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor" /></svg>
+                  : <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z" fill="currentColor" /></svg>}
+              </button>
+            )}
+          </>
+        )}
+        <div style={{ maxWidth: 1180, margin: "0 auto", padding: video ? "112px 22px 96px" : "56px 22px 44px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
             <div style={{ width: 44, height: 44, borderRadius: 12, background: "var(--panel)", border: `1px solid ${p.tone}`, display: "grid", placeItems: "center" }}>
               <Icon size={22} color={p.tone} />
@@ -1473,7 +1662,7 @@ function ProductPage({ productKey, go, onContact }) {
             <button className="tf-btn tf-btn-ghost" onClick={() => go("home")}>← All products</button>
           </div>
           <div style={{ marginTop: 14, fontSize: 13.5, color: "var(--muted)" }}>
-            Interested? <span className="tf-link" style={{ color: "var(--brand-ink,#075E55)", fontWeight: 600, cursor: "pointer" }}
+            Interested? <span className="tf-link" style={{ color: "var(--amber)", fontWeight: 600, cursor: "pointer" }}
               onClick={() => { window.location.href = productUrl(productKey) + "?signup=1"; }}>
               Log in to unlock every feature →
             </span>
@@ -3017,7 +3206,7 @@ function ContactModal({ onClose, product }) {
               <label style={{ display: "block" }}>
                 <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 5 }}>Which product are you interested in?</div>
                 <select className="tf-input" value={f.product} onChange={set("product")} style={{ appearance: "none", cursor: "pointer" }}>
-                  {[...PRODUCT_ORDER.map((k) => PRODUCTS[k].name), "All three products"].map((o) => <option key={o}>{o}</option>)}
+                  {[...PRODUCT_ORDER.map((k) => PRODUCTS[k].name), ...(f.product && !PRODUCT_ORDER.some((k) => PRODUCTS[k].name === f.product) && f.product !== "All three products" ? [f.product] : []), "All three products"].map((o) => <option key={o}>{o}</option>)}
                 </select>
               </label>
 
@@ -3934,204 +4123,360 @@ function BlockersPage() {
 }
 
 /* ---------- point-in-time delivery calendar ---------- */
+/* Drawn as a dark wall planner: orders are entries on their promise date and
+   open blockers are sticky notes stuck on the dates of the orders they hold up. */
+const CAL_CSS = `
+  .tw-cal{--c-bg:#0B0F14;--c-cell:#0F151C;--c-cell2:#0C1117;--c-line:#1D2630;--c-ink:#E8EDF2;--c-muted:#9AA7B4;--c-faint:#66727F;
+    --c-green:#3FCF8E;--c-red:#FF6B5A;--c-amber:#F5B544;--c-chip:#151D26;
+    background:var(--c-bg);color:var(--c-ink);border:1px solid var(--c-line);border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 60px -32px rgba(5,10,20,.55)}
+  .tw-cal *{box-sizing:border-box}
+  .tw-cal-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--c-line);
+    background:linear-gradient(180deg,#111820,#0B0F14)}
+  .tw-cal-title{font-weight:700;font-size:17px;letter-spacing:-.01em;margin:0 6px;min-width:170px}
+  .tw-cal-btn{all:unset;cursor:pointer;height:32px;min-width:32px;padding:0 10px;display:inline-grid;place-items:center;border-radius:8px;
+    border:1px solid var(--c-line);color:var(--c-ink);font-size:12.5px;font-weight:600;background:#121922}
+  .tw-cal-btn:hover{border-color:#33414F}
+  .tw-cal-btn:focus-visible{outline:2px solid var(--c-amber);outline-offset:1px}
+  .tw-cal-seg{display:flex;border:1px solid var(--c-line);border-radius:9px;overflow:hidden;margin-left:auto}
+  .tw-cal-seg button{all:unset;cursor:pointer;padding:7px 13px;font-size:12.5px;font-weight:600;color:var(--c-muted)}
+  .tw-cal-seg button+button{border-left:1px solid var(--c-line)}
+  .tw-cal-seg button.is-on{background:#1A232E;color:var(--c-ink);box-shadow:inset 0 -2px 0 var(--c-amber)}
+  .tw-cal-seg button:focus-visible{outline:2px solid var(--c-amber);outline-offset:-2px}
+  .tw-cal-site{font-size:12.5px;background:#121922;border:1px solid var(--c-line);border-radius:9px;padding:7px 10px;color:var(--c-ink)}
+  .tw-cal-stats{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px 14px;border-bottom:1px solid var(--c-line)}
+  .tw-cal-stat .k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-stat .v{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-top:2px}
+  .tw-cal-split{flex:1 1 220px;min-width:180px;height:8px;border-radius:99px;overflow:hidden;display:flex;background:#1A222B;align-self:center}
+  .tw-cal-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:10px 16px;font-size:11.5px;color:var(--c-muted);border-top:1px solid var(--c-line)}
+  .tw-cal-legend i{display:inline-block;vertical-align:-2px;margin-right:6px}
+  .tw-cal-scroll{overflow-x:auto}
+
+  .tw-cal-week{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));min-width:1060px;background:var(--c-line);gap:1px}
+  .tw-cal-dh{background:var(--c-cell2);padding:10px 12px 9px;display:flex;align-items:baseline;gap:8px}
+  .tw-cal-dh .dow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-dh .num{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1}
+  .tw-cal-dh.is-today .num{color:#0B0F14;background:var(--c-amber);border-radius:99px;min-width:32px;height:32px;display:inline-grid;place-items:center;font-size:17px}
+  .tw-cal-dh.is-weekend,.tw-cal-day.is-weekend{background:#0C1218}
+  .tw-cal-day{background:var(--c-cell);min-height:440px;padding:10px 9px 14px;display:flex;flex-direction:column;gap:8px}
+  .tw-cal-day.is-today{background:#121A22;box-shadow:inset 0 2px 0 var(--c-amber)}
+  .tw-cal-empty{color:#3A4652;font-size:12px;text-align:center;margin-top:16px}
+
+  .tw-cal-month{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));min-width:830px;background:var(--c-line);gap:1px}
+  .tw-cal-mh{background:var(--c-cell2);padding:9px 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-faint)}
+  .tw-cal-cell{background:var(--c-cell);min-height:132px;padding:7px 7px 9px;display:flex;flex-direction:column;gap:5px;position:relative}
+  .tw-cal-cell.is-out{background:#0A0E13}
+  .tw-cal-cell.is-out>*{opacity:.42}
+  .tw-cal-date{font-size:13px;font-weight:600;color:var(--c-muted);width:26px;height:26px;display:grid;place-items:center;border-radius:99px}
+  .tw-cal-cell.is-today .tw-cal-date{background:var(--c-amber);color:#0B0F14;font-weight:800}
+  .tw-cal-more{all:unset;cursor:pointer;font-size:11.5px;color:var(--c-muted);padding:1px 4px;border-radius:5px}
+  .tw-cal-more:hover{color:var(--c-ink);background:#18212B}
+
+  .tw-cal-ev{position:relative;background:var(--c-chip);border:1px solid #1F2934;border-left:3px solid var(--c-green);border-radius:7px;padding:8px 9px 8px 10px;cursor:pointer;color:var(--c-ink)}
+  .tw-cal-ev:hover{border-color:#2D3A47;border-left-color:inherit;background:#18212B}
+  .tw-cal-ev.is-blocked{border-left-color:var(--c-red)}
+  .tw-cal-ev.is-done{border-left-color:#5B6875;opacity:.75}
+  .tw-cal-ev .cust{font-weight:700;font-size:12.5px;line-height:1.25;padding-right:44px}
+  .tw-cal-ev .val{font-size:15px;font-weight:800;letter-spacing:-.01em;margin-top:2px}
+  .tw-cal-ev .meta{font-family:var(--mono);font-size:10px;color:var(--c-faint);margin-top:1px}
+  .tw-cal-ev .rev{font-family:var(--mono);font-size:9.5px;color:var(--c-amber);margin-top:3px}
+  .tw-cal-ev .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+  .tw-cal-ev .acts span{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:#1C2530;cursor:pointer}
+  .tw-cal-ev .acts span:hover{background:#26313D}
+  .tw-cal-ev .parts{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+  .tw-cal-ev .parts a,.tw-cal-ev .parts span{font-size:10px}
+  .tw-cal-mini{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;font-size:11.5px;line-height:1.2;
+    padding:4px 6px;border-radius:5px;background:var(--c-chip);border-left:3px solid var(--c-green);color:var(--c-ink)}
+  .tw-cal-mini:hover{background:#1A2430}
+  .tw-cal-mini.is-blocked{border-left-color:var(--c-red)}
+  .tw-cal-mini.is-done{border-left-color:#5B6875;opacity:.75}
+  .tw-cal-mini .c{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .tw-cal-mini .v{color:var(--c-muted);font-family:var(--mono);font-size:10.5px}
+
+  .tw-sticky{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:block;width:100%;padding:16px 11px 10px;
+    font-size:12.5px;line-height:1.3;color:#3B2A05;background:linear-gradient(160deg,#FFE58A 0%,#FFD95C 100%);
+    border-radius:2px 2px 12px 2px;box-shadow:0 10px 18px -10px rgba(0,0,0,.75),0 2px 0 rgba(0,0,0,.18);transition:transform .15s ease}
+  .tw-sticky:hover,.tw-sticky:focus-visible{transform:rotate(0deg) translateY(-2px) !important}
+  .tw-sticky:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .tw-sticky.is-open{color:#4A120A;background:linear-gradient(160deg,#FFB7A6 0%,#FF9B86 100%)}
+  .tw-sticky:before{content:"";position:absolute;top:-7px;left:50%;width:46px;height:15px;margin-left:-23px;background:rgba(255,255,255,.34);
+    transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .tw-sticky:after{content:"";position:absolute;right:0;bottom:0;width:14px;height:14px;background:linear-gradient(135deg,rgba(0,0,0,.18) 50%,var(--c-cell) 50%);border-radius:0 0 12px 0}
+  .tw-sticky .tag{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+  .tw-sticky .t{font-weight:700;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tw-sticky .f{display:flex;justify-content:space-between;gap:6px;margin-top:7px;font-size:11px;font-weight:600;opacity:.85}
+  .tw-sticky.is-small{padding:12px 8px 7px;font-size:11px}
+  .tw-sticky.is-small .t{-webkit-line-clamp:2;margin-top:1px}
+  .tw-sticky.is-small .f{margin-top:4px;font-size:10px}
+  .tw-sticky.is-small:before{width:30px;height:11px;margin-left:-15px;top:-5px}
+
+  .tw-cal-quarter{display:grid;grid-template-columns:repeat(3,minmax(250px,1fr));gap:1px;background:var(--c-line)}
+  .tw-cal-qm{background:var(--c-cell);padding:16px 16px 18px;cursor:pointer}
+  .tw-cal-qm:hover{background:#111820}
+  .tw-cal-qm:focus-visible{outline:2px solid var(--c-amber);outline-offset:-2px}
+  .tw-cal-qgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:12px}
+  .tw-cal-qgrid .h{font-size:9.5px;color:var(--c-faint);text-align:center;padding-bottom:3px}
+  .tw-cal-qd{aspect-ratio:1/1;border-radius:6px;display:grid;place-items:center;font-size:11px;color:var(--c-muted);position:relative;background:#0D1319}
+  .tw-cal-qd.is-out{visibility:hidden}
+  .tw-cal-qd.has-orders{background:rgba(63,207,142,.16);color:var(--c-ink);font-weight:700}
+  .tw-cal-qd.has-risk{background:rgba(255,107,90,.2)}
+  .tw-cal-qd .note{position:absolute;top:-2px;right:-2px;width:9px;height:9px;background:#FFD95C;transform:rotate(8deg);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .tw-cal-qd .note.is-open{background:#FF9B86}
+  @media (max-width:900px){.tw-cal-quarter{grid-template-columns:1fr}.tw-cal-seg{margin-left:0}}
+`;
+
+const stickyTilt = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 5) - 2) * 0.9; };
+
+function BlockerSticky({ b, small, onOpen }) {
+  const owner = b.assignee || "No owner yet";
+  return (
+    <button className={"tw-sticky" + (b.status === "open" ? " is-open" : "") + (small ? " is-small" : "")}
+      style={{ transform: `rotate(${stickyTilt(b.id)}deg)` }}
+      onClick={(e) => { e.stopPropagation(); onOpen(b.id); }}
+      title={`${b.title} (${owner}). Open blocker`}>
+      <div className="tag">{b.status === "open" ? "Blocker · needs an owner" : "Blocker · " + b.status}</div>
+      <div className="t">{b.title}</div>
+      <div className="f"><span>{fmtMoney(blockerValue(b))} at risk</span>{!small && <span>{owner}</span>}</div>
+    </button>
+  );
+}
+
 function DeliveryPage() {
   const { sos, blockers, openBlocker, openForm, openSO, delivSite: site, setDelivSite: setSite, delivWeek: weekStart, setDelivWeek: setWeekStart } = useData();
   const [view, setView] = useState("week");
-  const [monthRef, setMonthRef] = useState(() => new Date());
+  const [monthRef, setMonthRef] = useState(() => addDays(weekStart, 3));
 
   const filtered = site === "All" ? sos : sos.filter((s) => s.site === site);
   const daySOs = (iso) => filtered.filter((s) => effPromise(blockers, s) === iso);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const weekIsos = weekDays.map(isoOf);
-  const weekVal = filtered.filter((s) => weekIsos.includes(effPromise(blockers, s))).reduce((a, s) => a + s.value, 0);
-  const weekOrders = filtered.filter((s) => weekIsos.includes(effPromise(blockers, s)));
-  const weekAtRisk = weekOrders.filter((s) => openBlockerForSO(blockers, s.id)).length;
-
-  const Card = ({ o }) => {
-    const blk = openBlockerForSO(blockers, o.id);
-    const done = isClosedLine(o);
-    return (
-      <div className="tf-panel" onClick={() => openSO(o.id)} style={{ padding: 0, marginBottom: 8, overflow: "hidden", cursor: "pointer", border: done ? "1px solid var(--green)" : blk ? "1px solid var(--red)" : "1px solid var(--line)", background: done ? "rgba(67,194,119,.06)" : undefined }}>
-        {done ? <div style={{ height: 4, background: "var(--green)" }} /> : blk ? <div style={{ height: 4, background: "var(--red)" }} /> : null}
-        <div style={{ padding: "10px 11px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>{o.customer}</span>
-            <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
-              {blk && <span onClick={(e) => { e.stopPropagation(); openBlocker(blk.id); }} title="Open blocker" style={{ cursor: "pointer", display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: "rgba(240,86,58,.15)" }}><AlertTriangle size={13} color="var(--red)" /></span>}
-              <span onClick={(e) => { e.stopPropagation(); openForm([o.id]); }} title="Create blocker" style={{ cursor: "pointer", display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: "var(--panel2)" }}><Plus size={14} color="var(--muted)" /></span>
-            </span>
-          </div>
-          <div className="tf-disp" style={{ fontSize: 16, fontWeight: 800, margin: "3px 0 1px" }}>{fmtMoney(o.value)}</div>
-          <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)" }}>{o.so} · L{o.line} · qty {o.qty}</div>
-          {(o.revisedPromise || revisedForSO(blockers, o.id)) && <div className="tf-mono" style={{ fontSize: 9.5, color: "var(--amber)", marginTop: 2 }}>↪ revised from <span style={{ textDecoration: "line-through", opacity: 0.7 }}>{o.promise}</span> → {o.revisedPromise || revisedForSO(blockers, o.id)}</div>}
-          <div style={{ marginTop: 5, display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {o.parts.map((pn) => <PartLink key={pn} pn={pn} style={{ fontSize: 10, padding: "1px 6px", border: "1px solid var(--line2)", borderRadius: 6 }}>{pn}</PartLink>)}
-          </div>
-        </div>
-      </div>
-    );
+  // open blockers holding up any of the given orders, each once
+  const dayBlockers = (list) => {
+    const seen = new Map();
+    list.forEach((o) => blockers.forEach((b) => { if (b.status !== "closed" && b.sos.includes(o.id) && !seen.has(b.id)) seen.set(b.id, b); }));
+    return [...seen.values()];
   };
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const todayIso = isoOf(new Date());
 
-  /* committed vs blocked split for any subset */
   const splitFor = (pred) => {
     const ms = filtered.filter(pred);
     const blocked = ms.filter((s) => openBlockerForSO(blockers, s.id)).reduce((a, s) => a + s.value, 0);
     const committed = ms.reduce((a, s) => a + s.value, 0) - blocked;
-    return { committed, blocked, total: committed + blocked, count: ms.length };
+    const notes = dayBlockers(ms).length;
+    return { committed, blocked, total: committed + blocked, count: ms.length, notes };
   };
-  const splitBar = (g, b, h = 9) => (
-    <div style={{ display: "flex", height: h, borderRadius: 99, overflow: "hidden", background: "var(--bg2)" }}>
-      <div style={{ width: (g + b ? (g / (g + b)) * 100 : 0) + "%", background: "var(--green)" }} />
-      <div style={{ width: (g + b ? (b / (g + b)) * 100 : 0) + "%", background: "var(--red)" }} />
+  const sameMonth = (s, ref) => { const d = D(effPromise(blockers, s)); return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); };
+  const splitBar = (g, b) => (
+    <div className="tw-cal-split">
+      <div style={{ width: (g + b ? (g / (g + b)) * 100 : 0) + "%", background: "var(--c-green)" }} />
+      <div style={{ width: (g + b ? (b / (g + b)) * 100 : 0) + "%", background: "var(--c-red)" }} />
     </div>
   );
-  const sameMonth = (s, ref) => { const d = D(effPromise(blockers, s)); return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); };
-  const SummaryBar = ({ title, sp }) => (
-    <div className="tf-panel" style={{ padding: "14px 16px", marginBottom: 14 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 24, flexWrap: "wrap", marginBottom: 10 }}>
-        {title && <div style={{ fontWeight: 700, fontSize: 15, marginRight: "auto" }}>{title}</div>}
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>committed</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800, color: "var(--green)" }}>{fmtMoney(sp.committed)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>blocked</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800, color: "var(--red)" }}>{fmtMoney(sp.blocked)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>total</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800 }}>{fmtMoney(sp.total)}</div></div>
-        <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>orders</div><div className="tf-disp" style={{ fontSize: 20, fontWeight: 800 }}>{sp.count}</div></div>
-      </div>
-      {splitBar(sp.committed, sp.blocked, 10)}
+  const Stats = ({ sp }) => (
+    <div className="tw-cal-stats">
+      <div className="tw-cal-stat"><div className="k">Clear to ship</div><div className="v" style={{ color: "var(--c-green)" }}>{fmtMoney(sp.committed)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Held by blockers</div><div className="v" style={{ color: "var(--c-red)" }}>{fmtMoney(sp.blocked)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Total</div><div className="v">{fmtMoney(sp.total)}</div></div>
+      <div className="tw-cal-stat"><div className="k">Orders</div><div className="v">{sp.count}</div></div>
+      <div className="tw-cal-stat"><div className="k">Blockers</div><div className="v" style={{ color: sp.notes ? "var(--c-amber)" : "var(--c-ink)" }}>{sp.notes}</div></div>
+      {splitBar(sp.committed, sp.blocked)}
     </div>
   );
 
-  /* monthly grid */
-  const monthGrid = () => {
+  const Entry = ({ o }) => {
+    const blk = openBlockerForSO(blockers, o.id);
+    const done = isClosedLine(o);
+    const revised = o.revisedPromise || revisedForSO(blockers, o.id);
+    return (
+      <div className={"tw-cal-ev" + (done ? " is-done" : blk ? " is-blocked" : "")} onClick={() => openSO(o.id)} role="button" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter") openSO(o.id); }}>
+        <div className="acts">
+          {done && <span title="Shipped"><CheckCircle2 size={12} color="var(--c-green)" /></span>}
+          {blk && <span onClick={(e) => { e.stopPropagation(); openBlocker(blk.id); }} title="Open blocker"><AlertTriangle size={12} color="var(--c-red)" /></span>}
+          <span onClick={(e) => { e.stopPropagation(); openForm([o.id]); }} title="Create blocker"><Plus size={13} color="var(--c-muted)" /></span>
+        </div>
+        <div className="cust">{o.customer}</div>
+        <div className="val">{fmtMoney(o.value)}</div>
+        <div className="meta">{o.so} · L{o.line} · qty {o.qty}</div>
+        {revised && <div className="rev">moved from <span style={{ textDecoration: "line-through", opacity: 0.7 }}>{o.promise}</span> to {revised}</div>}
+        {o.parts.length > 0 && <div className="parts">
+          {o.parts.map((pn) => <PartLink key={pn} pn={pn} style={{ fontSize: 10, padding: "1px 6px", border: "1px solid #2A3643", borderRadius: 6, color: "var(--c-muted)" }}>{pn}</PartLink>)}
+        </div>}
+      </div>
+    );
+  };
+
+  const Legend = () => (
+    <div className="tw-cal-legend">
+      <span><i style={{ width: 10, height: 10, borderRadius: 2, background: "var(--c-green)" }} />Order, clear to ship</span>
+      <span><i style={{ width: 10, height: 10, borderRadius: 2, background: "var(--c-red)" }} />Order held by a blocker</span>
+      <span><i style={{ width: 12, height: 12, background: "#FF9B86", transform: "rotate(-4deg)" }} />Blocker with no owner yet</span>
+      <span><i style={{ width: 12, height: 12, background: "#FFD95C", transform: "rotate(3deg)" }} />Blocker with an owner</span>
+      <span style={{ marginLeft: "auto", color: "var(--c-faint)" }}>Click an order or a sticky note to open it</span>
+    </div>
+  );
+
+  /* ---- week ---- */
+  const weekView = () => (
+    <div className="tw-cal-scroll">
+      <div className="tw-cal-week">
+        {weekDays.map((dt) => {
+          const iso = isoOf(dt); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+          return (
+            <div key={"h" + iso} className={"tw-cal-dh" + (iso === todayIso ? " is-today" : "") + (wk ? " is-weekend" : "")}>
+              <span className="dow">{fmtDow(dt)}</span><span className="num">{dt.getDate()}</span>
+            </div>
+          );
+        })}
+        {weekDays.map((dt) => {
+          const iso = isoOf(dt); const list = daySOs(iso); const notes = dayBlockers(list); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+          return (
+            <div key={iso} className={"tw-cal-day" + (iso === todayIso ? " is-today" : "") + (wk ? " is-weekend" : "")}>
+              {notes.map((b) => <BlockerSticky key={b.id} b={b} onOpen={openBlocker} />)}
+              {notes.length > 0 && <div style={{ height: 2 }} />}
+              {list.map((o) => <Entry key={o.id} o={o} />)}
+              {list.length === 0 && <div className="tw-cal-empty">No orders due</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  /* ---- month ---- */
+  const monthView = () => {
     const first = new Date(monthRef.getFullYear(), monthRef.getMonth(), 1);
     const start = mondayOf(first);
     const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
-    const sp = splitFor((s) => sameMonth(s, monthRef));
     return (
-      <>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-          <button className="tf-btn tf-btn-ghost" onClick={() => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() - 1, 1))}><ChevronLeft size={15} /></button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>{monthRef.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-          <button className="tf-btn tf-btn-ghost" onClick={() => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() + 1, 1))}><ChevronRight size={15} /></button>
-        </div>
-        <SummaryBar sp={sp} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 6 }}>
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)", textAlign: "center", paddingBottom: 4 }}>{d}</div>)}
+      <div className="tw-cal-scroll">
+        <div className="tw-cal-month">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="tw-cal-mh">{d}</div>)}
           {cells.map((dt, i) => {
-            const inMonth = dt.getMonth() === monthRef.getMonth();
-            const list = daySOs(isoOf(dt));
-            const v = list.reduce((a, s) => a + s.value, 0);
-            const risk = list.some((s) => openBlockerForSO(blockers, s.id));
+            const iso = isoOf(dt); const inMonth = dt.getMonth() === monthRef.getMonth();
+            const list = daySOs(iso); const notes = dayBlockers(list);
+            const shown = list.slice(0, notes.length ? 1 : 2);
+            const toWeek = () => { setWeekStart(mondayOf(dt)); setView("week"); };
             return (
-              <div key={i} onClick={() => { if (list.length === 1) { openSO(list[0].id); } else if (list.length) { setWeekStart(mondayOf(dt)); setView("week"); } }}
-                style={{ minHeight: 64, borderRadius: 9, border: "1px solid var(--line)", background: inMonth ? "var(--panel)" : "transparent", opacity: inMonth ? 1 : 0.4, padding: 7, cursor: list.length ? "pointer" : "default" }}>
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <span className="tf-mono" style={{ fontSize: 11, color: "var(--muted)" }}>{dt.getDate()}</span>
-                  {risk && <span style={{ marginLeft: "auto", width: 7, height: 7, borderRadius: 99, background: "var(--red)" }} />}
-                </div>
-                {list.length > 0 && <>
-                  <div className="tf-mono" style={{ fontSize: 10, color: "var(--ink)", marginTop: 4 }}>{list.length} order{list.length > 1 ? "s" : ""}</div>
-                  <div className="tf-mono" style={{ fontSize: 10, color: "var(--amber)" }}>{fmtMoney(v)}</div>
-                </>}
+              <div key={i} className={"tw-cal-cell" + (inMonth ? "" : " is-out") + (iso === todayIso ? " is-today" : "")}>
+                <span className="tw-cal-date">{dt.getDate()}</span>
+                {notes[0] && <BlockerSticky b={notes[0]} small onOpen={openBlocker} />}
+                {shown.map((o) => {
+                  const blk = openBlockerForSO(blockers, o.id); const done = isClosedLine(o);
+                  return (
+                    <button key={o.id} className={"tw-cal-mini" + (done ? " is-done" : blk ? " is-blocked" : "")} onClick={() => openSO(o.id)} title={`${o.customer}, ${o.so} line ${o.line}`}>
+                      <span className="c">{o.customer}</span><span className="v">{fmtMoney(o.value)}</span>
+                    </button>
+                  );
+                })}
+                {(list.length > shown.length || notes.length > 1) && (
+                  <button className="tw-cal-more" onClick={toWeek}>
+                    {[list.length > shown.length ? `+${list.length - shown.length} more order${list.length - shown.length > 1 ? "s" : ""}` : null,
+                      notes.length > 1 ? `+${notes.length - 1} blocker${notes.length > 2 ? "s" : ""}` : null].filter(Boolean).join(", ")}
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
-      </>
+      </div>
     );
   };
 
-  /* quarterly view */
-  const quarterGrid = () => {
+  /* ---- quarter ---- */
+  const quarterView = () => {
     const y = monthRef.getFullYear();
     const qIdx = Math.floor(monthRef.getMonth() / 3);
     const qMonths = [0, 1, 2].map((k) => new Date(y, qIdx * 3 + k, 1));
-    const sp = splitFor((s) => { const d = D(effPromise(blockers, s)); return d.getFullYear() === y && Math.floor(d.getMonth() / 3) === qIdx; });
-    const goQ = (delta) => setMonthRef(new Date(y, qIdx * 3 + delta * 3, 1));
     return (
-      <>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-          <button className="tf-btn tf-btn-ghost" onClick={() => goQ(-1)}><ChevronLeft size={15} /></button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>Q{qIdx + 1} {y}</span>
-          <button className="tf-btn tf-btn-ghost" onClick={() => goQ(1)}><ChevronRight size={15} /></button>
-        </div>
-        <SummaryBar sp={sp} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14 }} className="tf-cols">
-          {qMonths.map((mref) => {
-            const ms = splitFor((s) => sameMonth(s, mref));
-            return (
-              <div key={mref.getMonth()} className="tf-panel" onClick={() => { setMonthRef(mref); setView("month"); }} style={{ padding: 16, cursor: "pointer" }}>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 15 }}>{mref.toLocaleDateString(undefined, { month: "long" })}</span>
-                  <span className="tf-disp" style={{ marginLeft: "auto", fontSize: 19, fontWeight: 800 }}>{fmtMoney(ms.total)}</span>
-                </div>
-                <div style={{ margin: "11px 0 9px" }}>{splitBar(ms.committed, ms.blocked)}</div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                  <span style={{ color: "var(--green)" }}>{fmtMoney(ms.committed)} <span className="tf-mono" style={{ fontSize: 9.5, color: "var(--faint)" }}>clear</span></span>
-                  <span style={{ color: "var(--red)" }}>{fmtMoney(ms.blocked)} <span className="tf-mono" style={{ fontSize: 9.5, color: "var(--faint)" }}>blocked</span></span>
-                </div>
-                <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)", marginTop: 8 }}>{ms.count} order{ms.count === 1 ? "" : "s"} · tap to open month</div>
+      <div className="tw-cal-quarter">
+        {qMonths.map((mref) => {
+          const ms = splitFor((s) => sameMonth(s, mref));
+          const start = mondayOf(mref);
+          const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+          const open = () => { setMonthRef(mref); setView("month"); };
+          return (
+            <div key={mref.getMonth()} className="tw-cal-qm" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: 16 }}>{mref.toLocaleDateString(undefined, { month: "long" })}</span>
+                <span style={{ marginLeft: "auto", fontSize: 19, fontWeight: 800 }}>{fmtMoney(ms.total)}</span>
               </div>
-            );
-          })}
-        </div>
-      </>
+              <div style={{ display: "flex", margin: "10px 0 6px" }}>{splitBar(ms.committed, ms.blocked)}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                <span style={{ color: "var(--c-green)" }}>{fmtMoney(ms.committed)} clear</span>
+                <span style={{ color: "var(--c-red)" }}>{fmtMoney(ms.blocked)} held</span>
+              </div>
+              <div className="tw-cal-qgrid">
+                {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="h">{d}</div>)}
+                {cells.map((dt, i) => {
+                  const inMonth = dt.getMonth() === mref.getMonth();
+                  const list = inMonth ? daySOs(isoOf(dt)) : [];
+                  const notes = dayBlockers(list);
+                  const risk = list.some((s) => openBlockerForSO(blockers, s.id));
+                  return (
+                    <div key={i} className={"tw-cal-qd" + (inMonth ? "" : " is-out") + (list.length ? " has-orders" : "") + (risk ? " has-risk" : "")}
+                      title={list.length ? `${list.length} order${list.length > 1 ? "s" : ""}${notes.length ? `, ${notes.length} blocker${notes.length > 1 ? "s" : ""}` : ""}` : undefined}>
+                      {dt.getDate()}
+                      {notes.length > 0 && <span className={"note" + (notes.some((b) => b.status === "open") ? " is-open" : "")} />}
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--c-faint)", marginTop: 12 }}>{ms.count} order{ms.count === 1 ? "" : "s"}{ms.notes ? `, ${ms.notes} blocker${ms.notes === 1 ? "" : "s"}` : ""} · open the month</div>
+            </div>
+          );
+        })}
+      </div>
     );
   };
 
+  /* ---- toolbar per view ---- */
+  let title, prev, next, sp;
+  if (view === "week") {
+    const isos = weekDays.map(isoOf);
+    title = `${fmtMD(weekStart)} – ${fmtMD(addDays(weekStart, 6))}, ${addDays(weekStart, 6).getFullYear()}`;
+    prev = () => setWeekStart(addDays(weekStart, -7)); next = () => setWeekStart(addDays(weekStart, 7));
+    sp = splitFor((s) => isos.includes(effPromise(blockers, s)));
+  } else if (view === "month") {
+    title = monthRef.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    prev = () => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() - 1, 1)); next = () => setMonthRef(new Date(monthRef.getFullYear(), monthRef.getMonth() + 1, 1));
+    sp = splitFor((s) => sameMonth(s, monthRef));
+  } else {
+    const y = monthRef.getFullYear(); const qIdx = Math.floor(monthRef.getMonth() / 3);
+    title = `Q${qIdx + 1} ${y}`;
+    prev = () => setMonthRef(new Date(y, qIdx * 3 - 3, 1)); next = () => setMonthRef(new Date(y, qIdx * 3 + 3, 1));
+    sp = splitFor((s) => { const d = D(effPromise(blockers, s)); return d.getFullYear() === y && Math.floor(d.getMonth() / 3) === qIdx; });
+  }
+  const goToday = () => { const t = new Date(); setWeekStart(mondayOf(t)); setMonthRef(t); };
+
   return (
-    <div style={{ maxWidth: 1180, margin: "0 auto", padding: "34px 22px 70px" }}>
+    <div style={{ maxWidth: 1240, margin: "0 auto", padding: "34px 22px 70px" }}>
+      <style>{CAL_CSS}</style>
       <PageHead icon={CalendarDays} eyebrow="Manufacturing Delivery Control · Point-in-time delivery" title="Delivery calendar"
-        sub="Every sales order on a calendar by promise date. Orders with an open blocker show a red band with the revenue at risk. Create or open a blocker right from a card. Filter by site to see committed vs blocked revenue per location." />
+        sub="Every sales order on a calendar by its promise date. Open blockers are stuck on the dates of the orders they hold up, as sticky notes you can open. Orders held by a blocker have a red edge. Filter by site to see what is clear to ship and what is held." />
 
-      {/* controls */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 4 }}>
-          {[["week", "Weekly"], ["month", "Monthly"], ["quarter", "Quarterly"]].map(([k, label]) => (
-            <button key={k} onClick={() => setView(k)} className="tf-mono" style={{ padding: "7px 12px", borderRadius: 8, cursor: "pointer", fontSize: 12, border: `1px solid ${view === k ? "var(--amber)" : "var(--line)"}`, background: view === k ? "var(--panel2)" : "transparent", color: view === k ? "var(--ink)" : "var(--muted)" }}>{label}</button>
-          ))}
+      <div className="tw-cal">
+        <div className="tw-cal-bar">
+          <button className="tw-cal-btn" onClick={prev} aria-label="Previous"><ChevronLeft size={16} /></button>
+          <button className="tw-cal-btn" onClick={next} aria-label="Next"><ChevronRight size={16} /></button>
+          <button className="tw-cal-btn" onClick={goToday}>Today</button>
+          <span className="tw-cal-title">{title}</span>
+          <div className="tw-cal-seg" role="tablist" aria-label="Calendar view">
+            {[["week", "Week"], ["month", "Month"], ["quarter", "Quarter"]].map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={view === k} className={view === k ? "is-on" : ""} onClick={() => setView(k)}>{label}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+            <Building2 size={15} color="#66727F" />
+            <select className="tw-cal-site" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site">
+              <option value="All">All sites</option>
+              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 7, marginLeft: "auto" }}>
-          <Building2 size={15} color="var(--faint)" />
-          <select value={site} onChange={(e) => setSite(e.target.value)} style={{ fontFamily: "var(--mono)", fontSize: 12, background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 9, padding: "8px 10px", color: "var(--ink)" }}>
-            <option value="All">All sites</option>
-            {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
+        <Stats sp={sp} />
+        {view === "week" ? weekView() : view === "month" ? monthView() : quarterView()}
+        <Legend />
       </div>
-
-      {view === "week" ? (
-        <>
-          {/* week summary + nav */}
-          <div className="tf-panel" style={{ padding: "14px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={15} /></button>
-            <span style={{ fontWeight: 700, fontSize: 15 }}>{fmtMD(weekStart)} – {fmtMD(addDays(weekStart, 6))}, {weekStart.getFullYear()}</span>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={15} /></button>
-            <button className="tf-btn tf-btn-ghost" onClick={() => setWeekStart(mondayOf(new Date()))}>Today</button>
-            <div style={{ marginLeft: "auto", display: "flex", gap: 22, flexWrap: "wrap" }}>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>week revenue forecast</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800, color: "var(--amber)" }}>{fmtMoney(weekVal)}</div></div>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>orders</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800 }}>{weekOrders.length}</div></div>
-              <div><div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>at risk</div><div className="tf-disp" style={{ fontSize: 22, fontWeight: 800, color: weekAtRisk ? "var(--red)" : "var(--green)" }}>{weekAtRisk}</div></div>
-            </div>
-          </div>
-
-          {/* 7-day grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(140px,1fr))", gap: 8, overflowX: "auto" }}>
-            {weekDays.map((dt) => {
-              const list = daySOs(isoOf(dt));
-              const isToday = isoOf(dt) === isoOf(new Date());
-              return (
-                <div key={isoOf(dt)} style={{ minWidth: 140 }}>
-                  <div style={{ textAlign: "center", padding: "7px 0", borderRadius: 9, marginBottom: 8, background: isToday ? "var(--panel2)" : "transparent", border: isToday ? "1px solid var(--amber)" : "1px solid var(--line)" }}>
-                    <div className="tf-mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>{fmtDow(dt)}</div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{fmtMD(dt)}</div>
-                  </div>
-                  {list.length === 0 && <div className="tf-mono" style={{ fontSize: 10, color: "var(--faint)", textAlign: "center", padding: "6px 0" }}>—</div>}
-                  {list.map((o) => <Card key={o.id} o={o} />)}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      ) : view === "month" ? monthGrid() : quarterGrid()}
     </div>
   );
 }
@@ -4324,7 +4669,9 @@ export default function App({ user }) {
   const [soLinesView, setSoLinesView] = useState(null);
   const [partView, setPartView] = useState(null);
   const [delivSite, setDelivSite] = useState("All");
-  const [delivWeek, setDelivWeek] = useState(() => mondayOf(new Date()));
+  // Sample data (signed out) is dated around late June 2026, so open the
+  // calendar on that week; signed-in members open on the current week.
+  const [delivWeek, setDelivWeek] = useState(() => mondayOf(user ? new Date() : D("2026-06-22")));
   const [events, setEvents] = useState([]);
   const logEvent = (type, detail) => setEvents((e) => [...e, { ts: new Date().toISOString(), who: ACTIVE_USER, type, detail }].slice(-60));
 
@@ -4525,6 +4872,14 @@ export default function App({ user }) {
   };
 
   const go = (r) => { setRoute(r); window.scrollTo?.({ top: 0, behavior: "instant" }); };
+  // The marketing pages use the dark look; the apps themselves stay light.
+  const darkPage = IS_MARKETING_BUILD && (route === "home" || route === "roi" || String(route).startsWith("product-"));
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const c = darkPage ? "#05070A" : "#F6F7F9";
+    document.documentElement.style.background = c;
+    document.body.style.background = c;
+  }, [darkPage]);
   const openContact = (prod) => { setContactProduct(typeof prod === "string" ? prod : (productCtx || null)); setContactOpen(true); };
 
   useEffect(() => {
@@ -4545,7 +4900,7 @@ export default function App({ user }) {
   return (
     <ThreadCtx.Provider value={{ open: (id) => setTStack((s) => [...s, id]) }}>
     <DataCtx.Provider value={dataVal}>
-    <div className="tf">
+    <div className={"tf" + (darkPage ? " tf-dark" : "")}>
       <Styles />
       <style>{`
         @media(max-width:820px){.tf-cols{grid-template-columns:1fr !important}.hide-sm{display:none !important}.tf-nav{display:none !important}}
@@ -4558,6 +4913,7 @@ export default function App({ user }) {
       {IS_MARKETING_BUILD && route === "product-delivery" && <ProductPage productKey="delivery" go={go} onContact={openContact} />}
       {IS_MARKETING_BUILD && route === "product-workforce" && <ProductPage productKey="workforce" go={go} onContact={openContact} />}
       {IS_MARKETING_BUILD && route === "product-requirements" && <ProductPage productKey="requirements" go={go} onContact={openContact} />}
+      {IS_MARKETING_BUILD && route === "product-doc" && <ProductPage productKey="doc" go={go} onContact={openContact} />}
       {route === "assets" && <AssetsPage tier={tier.assets} setTier={setT("assets")} stage={assetStage} setStage={setAssetStage} />}
       {route === "contracts" && <ContractsPage tier={tier.contracts} setTier={setT("contracts")} />}
       {route === "requirements" && <RequirementsPage tier={tier.requirements} setTier={setT("requirements")} />}

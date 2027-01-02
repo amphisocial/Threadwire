@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import App from "./ThreadWire.jsx";
 import Login from "./auth/Login.jsx";
 import Admin from "./auth/Admin.jsx";
+import Terms from "./legal/Terms.jsx";
 import InviteAccept from "./auth/InviteAccept.jsx";
+import ResetPassword from "./auth/ResetPassword.jsx";
 import Profile, { PlanBadge } from "./auth/Profile.jsx";
 import CaseStudies from "./pages/CaseStudies.jsx";
 import OntologyStudio from "./ontology/OntologyStudio.jsx";
@@ -15,6 +17,7 @@ const center = { minHeight: "100vh", display: "grid", placeItems: "center", back
 function Root() {
   const params = new URLSearchParams(window.location.search);
   const inviteToken = (window.location.pathname === "/invite" && params.get("token")) || params.get("invite");
+  const isReset = /^\/reset-password\/?$/.test(window.location.pathname);
 
   const [state, setState] = useState({ loading: true, user: null });
   const [showAuth, setShowAuth] = useState(() => params.get("signup") === "1" || params.get("login") === "1");
@@ -25,7 +28,8 @@ function Root() {
   const refresh = () =>
     getMe().then((u) => setState({ loading: false, user: u })).catch(() => setState({ loading: false, user: null }));
 
-  useEffect(() => { if (!inviteToken) refresh(); }, []);
+  const isTerms = /^\/terms\/?$/.test(window.location.pathname);
+  useEffect(() => { if (!inviteToken && !isReset && !isTerms) refresh(); }, []);
 
   // Stripe Checkout return: confirm the session, then clean the URL and refresh.
   useEffect(() => {
@@ -41,6 +45,9 @@ function Root() {
 
   // Invite link always wins — public accept flow.
   if (inviteToken) return <InviteAccept token={inviteToken} />;
+  if (/^\/terms\/?$/.test(window.location.pathname)) return <Terms />;
+  // Password reset link from email — public, no session needed.
+  if (isReset) return <ResetPassword token={params.get("token") || ""} />;
 
   if (state.loading) return <div style={center}>Loading…</div>;
   // Public case-studies / whitepapers library — marketing site only.

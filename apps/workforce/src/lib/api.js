@@ -5,7 +5,10 @@ async function jsonOrThrow(res) {
   if (res.ok) return res.json();
   let detail = "Request failed";
   try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
-  throw new Error(detail);
+  // Older servers send a list of field errors; never show "[object Object]".
+  if (Array.isArray(detail)) detail = detail.map((d) => (d && d.msg) || String(d)).join(" ");
+  else if (detail && typeof detail === "object") detail = detail.msg || detail.message || "Request failed";
+  throw new Error(String(detail));
 }
 
 const opts = (method, body) => ({
@@ -15,13 +18,26 @@ const opts = (method, body) => ({
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 
-export const getMe = () => fetch("/api/me", { credentials: "include" }).then(jsonOrThrow);
+// Customer portal accounts only use Threadwire Docs, so send them there.
+const toPortal = (me) => {
+  const url = me && me.portal && me.portal.url;
+  if (url && /^https:\/\/[a-z0-9.-]+\/?$/i.test(url) && typeof window !== "undefined" && window.location.origin !== url.replace(/\/$/, "")) {
+    window.location.href = url;
+    return new Promise(() => {});
+  }
+  return me;
+};
+export const getMe = () => fetch("/api/me", { credentials: "include" }).then(jsonOrThrow).then(toPortal);
 export const login = (email, password) =>
   fetch("/api/auth/login", opts("POST", { email, password })).then(jsonOrThrow);
 export const register = (payload) =>
   fetch("/api/auth/register", opts("POST", payload)).then(jsonOrThrow);
 export const verifyMfa = (code) =>
   fetch("/api/auth/mfa/verify", opts("POST", { code })).then(jsonOrThrow);
+export const forgotPassword = (email) =>
+  fetch("/api/auth/password/forgot", opts("POST", { email })).then(jsonOrThrow);
+export const resetPassword = (token, password) =>
+  fetch("/api/auth/password/reset", opts("POST", { token, password })).then(jsonOrThrow);
 export const logout = () => fetch("/api/auth/logout", opts("POST")).then(jsonOrThrow);
 export const searchCompanies = (q) =>
   fetch("/api/companies/search?q=" + encodeURIComponent(q), { credentials: "include" })
@@ -54,6 +70,11 @@ export const setUserProducts = (userId, body) => fetch("/api/platform/users/" + 
 export const billingCatalog = () => fetch("/api/billing/catalog", { credentials: "include" }).then(jsonOrThrow);
 export const billingSubscribe = (items) => fetch("/api/billing/subscribe", opts("POST", { items })).then(jsonOrThrow);
 export const setMemberAllocation = (id, product, allocated) => fetch("/api/admin/members/" + id + "/allocation", opts("PUT", { product, allocated })).then(jsonOrThrow);
+export const approveMember = (id, approve) => fetch("/api/admin/members/" + id + "/approval", opts("POST", { approve })).then(jsonOrThrow);
+export const companyPlan = () => fetch("/api/plan", { credentials: "include" }).then(jsonOrThrow);
+export const listLicenses = () => fetch("/api/platform/licenses", { credentials: "include" }).then(jsonOrThrow);
+export const issueLicense = (body) => fetch("/api/platform/licenses", opts("POST", body)).then(jsonOrThrow);
+export const setCompanyPlan = (orgId, plan, storage_limit_gb) => fetch("/api/platform/orgs/" + orgId + "/plan", opts("PUT", { plan, storage_limit_gb: storage_limit_gb || null })).then(jsonOrThrow);
 export const adminUsage = () => fetch("/api/admin/usage", { credentials: "include" }).then(jsonOrThrow);
 export const updateMember = (id, body) => fetch("/api/admin/members/" + id, opts("PATCH", body)).then(jsonOrThrow);
 export const importFromSource = (body) => fetch("/api/import/source", opts("POST", body)).then(jsonOrThrow);
@@ -121,3 +142,8 @@ export const getAgentRun = (runId) => fetch("/api/agents/runs/" + enc(runId), { 
 export const stopAgentRun = (runId) => fetch("/api/agents/runs/" + enc(runId) + "/stop", opts("POST")).then(jsonOrThrow);
 export const agentInbox = () => fetch("/api/agents/inbox/items", { credentials: "include" }).then(jsonOrThrow);
 export const resolveInbox = (itemId, body) => fetch("/api/agents/inbox/" + enc(itemId) + "/resolve", opts("POST", body)).then(jsonOrThrow);
+
+// Clears someone's two-step sign-in so they set it up again next time
+// (for a lost phone). Admins only; works for staff and customer portal people.
+export const resetTwoStep = (memberId) =>
+  fetch(`/api/admin/members/${encodeURIComponent(memberId)}/reset-two-step`, opts("POST")).then(jsonOrThrow);
