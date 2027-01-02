@@ -33,7 +33,7 @@ jobs:
           ps -eo pid,etimes,pcpu,pmem,rss,stat,args --sort=-pcpu | head -12 | cut -c1-200
           echo "-- deploy processes"
           ps -eo pid,ppid,etimes,stat,args | grep -E 'redeploy|npm|vite|esbuild|pip|psql|git |pm2' | grep -v grep | cut -c1-200 | head -20
-          echo "-- each vite build"
+          echo "#SEC vite"
           for p in $(pgrep -f 'vite build'); do
             echo "pid $p cwd=$(readlink /proc/$p/cwd) started=$(ps -o lstart= -p $p) wchan=$(cat /proc/$p/wchan 2>/dev/null) threads=$(ls /proc/$p/task | wc -l) fds=$(ls /proc/$p/fd 2>/dev/null | wc -l) cpu_s=$(ps -o cputime= -p $p)"
             for c in $(pgrep -P $p); do echo "  child $c $(ps -o stat=,cputime=,args= -p $c | cut -c1-120) wchan=$(cat /proc/$c/wchan 2>/dev/null)"; done
@@ -42,7 +42,7 @@ jobs:
             pp=$(ps -o ppid= -p $p | tr -d ' '); ppp=$(ps -o ppid= -p $pp | tr -d ' ')
             echo "  parents: $pp[$(ps -o args= -p $pp | cut -c1-60)] <- $ppp[$(ps -o args= -p $ppp | cut -c1-60)] stdout=$(readlink /proc/$p/fd/1)"
           done
-          echo "-- workforce assets"
+          echo "#SEC workforce"
           ls -l --time-style='+%F %T' /opt/threadwire/apps/workforce/dist/assets 2>&1 | sort -k5 -n | tail -4
           echo "-- journal: oom or kills since boot"
           sudo -n journalctl -k -b --no-pager 2>/dev/null | grep -iE 'out of memory|oom|killed process' | tail -5
